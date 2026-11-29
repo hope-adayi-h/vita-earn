@@ -22,7 +22,7 @@ import {
   Video,
   Moon,
 } from "lucide-react";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { VideoEmbedPlayer } from "@/components/video/VideoEmbedPlayer";
 import {
   validateDailyVideoTaskAction,
@@ -92,6 +92,7 @@ export function TachesClient({
   isActivated,
   isLoggedIn,
 }: TachesClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const [validatedIds, setValidatedIds] = useState<string[]>(initialValidatedIds);
 
   // Sélection initiale : tâche demandée en URL (?task=...), sinon première tâche non complétée, sinon première tâche active

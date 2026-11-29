@@ -3,7 +3,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatFCFA } from "@/lib/utils";
+import { formatDisplayCurrency } from "@/lib/currency";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { WithdrawalModal } from "@/components/WithdrawalModal";
 import {
   Wallet,
@@ -274,6 +275,9 @@ export default async function PortefeuillePage() {
         return null;
     }
   };
+
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
+  const formatFCFA = (val: number) => formatDisplayCurrency(val, userCurrencyRate);
 
   return (
     <div className="max-w-2xl mx-auto pt-2 space-y-6">

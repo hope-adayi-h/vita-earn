@@ -2,7 +2,7 @@
 
 import { useState, useRef, useTransition } from "react";
 import Link from "next/link";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { publishProductAction, type SellerDashboardData } from "./actions";
 import { SellerKycGate } from "@/components/vendre/SellerKycGate";
 import { WhatsAppLogo } from "@/components/WhatsAppLogo";
@@ -31,6 +31,7 @@ interface VendreClientProps {
 }
 
 export function VendreClient({ initialData }: VendreClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const [activeTab, setActiveTab] = useState<"publish" | "my_products">("publish");
   const [data, setData] = useState(initialData);
 

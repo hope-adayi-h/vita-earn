@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { WithdrawalRecord } from "../actions";
 import {
   ArrowLeft,
@@ -44,6 +44,7 @@ function formatDateTime(dateStr?: string) {
 }
 
 export function HistoryClient({ initialHistory, totalWithdrawn }: HistoryClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
   const [isPendingTransition, startTransition] = useTransition();
   const [filter, setFilter] = useState<"all" | "completed" | "processing">("all");

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { requestWithdrawalAction } from "@/app/portefeuille/actions";
 import { OperatorLogo } from "@/components/OperatorLogo";
 import {
@@ -31,6 +31,7 @@ const OPERATORS = [
 ];
 
 export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [amount, setAmount] = useState<number>(availableBalance >= 2000 ? 2000 : 0);

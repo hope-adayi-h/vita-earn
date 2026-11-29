@@ -3,7 +3,8 @@ import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatFCFA } from "@/lib/utils";
+import { formatDisplayCurrency, formatConvertedNumber } from "@/lib/currency";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { ReferralSection } from "@/components/ReferralSection";
 import { WelcomeBonusCard } from "@/components/WelcomeBonusCard";
 import { TimeTableSection, TaskItem } from "@/components/TimeTableSection";
@@ -597,6 +598,7 @@ export default async function HomePage() {
     Math.round((level1Count / welcomeBonusTarget) * 100)
   );
   const isWelcomeBonusUnlocked = level1Count >= welcomeBonusTarget;
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
 
   return (
     <div className="max-w-xl mx-auto py-2 sm:py-4 space-y-4">
@@ -652,10 +654,10 @@ export default async function HomePage() {
             </div>
             <div className="pl-1.5">
               <span className="text-[10px] font-bold text-white/80 block uppercase tracking-wide">
-                XOF
+                {userCurrencyRate.currencyCode}
               </span>
               <span className="text-lg sm:text-2xl font-black text-white tracking-tight">
-                {totalExpenses.toLocaleString("fr-FR")}
+                {formatConvertedNumber(totalExpenses, userCurrencyRate)}
               </span>
             </div>
           </div>
@@ -674,10 +676,10 @@ export default async function HomePage() {
             </div>
             <div className="pl-1.5">
               <span className="text-[10px] font-bold text-white/80 block uppercase tracking-wide">
-                XOF
+                {userCurrencyRate.currencyCode}
               </span>
               <span className="text-lg sm:text-2xl font-black text-white tracking-tight">
-                {totalEarned.toLocaleString("fr-FR")}
+                {formatConvertedNumber(totalEarned, userCurrencyRate)}
               </span>
             </div>
           </div>
@@ -709,10 +711,10 @@ export default async function HomePage() {
 
         <div className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-            XOF
+            {userCurrencyRate.currencyCode}
           </span>
           <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-            {balance.toLocaleString("fr-FR")}
+            {formatConvertedNumber(balance, userCurrencyRate)}
           </span>
         </div>
       </div>
@@ -742,10 +744,10 @@ export default async function HomePage() {
 
         <div className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-            XOF
+            {userCurrencyRate.currencyCode}
           </span>
           <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-            {totalWithdrawn.toLocaleString("fr-FR")}
+            {formatConvertedNumber(totalWithdrawn, userCurrencyRate)}
           </span>
         </div>
       </div>
@@ -909,7 +911,7 @@ export default async function HomePage() {
                   }`}
                 >
                   {entry.amount >= 0 ? "+" : ""}
-                  {formatFCFA(entry.amount)}
+                  {formatDisplayCurrency(entry.amount, userCurrencyRate)}
                 </span>
               </div>
             ))}

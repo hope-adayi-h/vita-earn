@@ -11,7 +11,7 @@ import {
   ArrowUp,
 } from "lucide-react";
 import { claimWelcomeBonusAction } from "@/lib/actions/tasks";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export interface Level1Member {
   id: string;
@@ -39,6 +39,7 @@ export function RecompenseDemarrageClient({
   initialClaimed = false,
   members = [],
 }: RecompenseDemarrageClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const target = 20;
   const isTargetReached = level1Count >= target;
   const progressPercent = Math.min(100, Math.round((level1Count / target) * 100));

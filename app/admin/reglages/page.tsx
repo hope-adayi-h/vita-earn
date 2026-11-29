@@ -4,6 +4,8 @@ import { isAdminUnlocked, checkAdminSession } from "@/lib/security/admin-lock";
 import { getSupportSettingsAction } from "@/lib/actions/support";
 import { ReglagesClient } from "./ReglagesClient";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
+import { AdminCurrencyRatesCard } from "@/components/admin/AdminCurrencyRatesCard";
+import { getAllCurrencyRates } from "@/lib/data/currency-rates-store";
 
 export const metadata = {
   title: "Réglages Plateforme — Administration Vita Earn",
@@ -63,6 +65,7 @@ export default async function AdminReglagesPage() {
   }
 
   const support = await getSupportSettingsAction();
+  const currencyRates = await getAllCurrencyRates();
 
   return (
     <div className="max-w-4xl mx-auto py-3 sm:py-6 space-y-6">
@@ -84,6 +87,7 @@ export default async function AdminReglagesPage() {
           email: support.email || "contact@vitaearn.com",
         }}
       />
+      <AdminCurrencyRatesCard initialRates={currencyRates} />
     </div>
   );
 }

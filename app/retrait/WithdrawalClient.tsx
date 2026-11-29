@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { WithdrawalPageData } from "./actions";
 import { submitWithdrawalAction } from "./actions";
 import { PlatformLogo } from "@/components/PlatformLogo";
@@ -97,6 +97,7 @@ const WITHDRAWAL_TYPES_CONFIG: Record<
 };
 
 export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTypeKey = searchParams.get("type") || "solde";
@@ -425,7 +426,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
             <div className="flex items-center justify-between text-gray-600 dark:text-gray-300">
               <span>Montant du retrait demandé :</span>
               <span className="font-bold text-gray-900 dark:text-gray-100">
-                {numAmount > 0 ? formatFCFA(numAmount) : "0 FCFA"}
+                {numAmount > 0 ? formatFCFA(numAmount) : formatFCFA(0)}
               </span>
             </div>
             <div className="flex items-center justify-between text-amber-700 dark:text-amber-400">
@@ -443,7 +444,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
             <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-[#1E2E24] text-sm font-black">
               <span className="text-gray-900 dark:text-gray-100">Montant net à recevoir :</span>
               <span className="text-emerald-700 dark:text-emerald-400 text-base">
-                {numAmount > 500 ? formatFCFA(netAmountCalculated) : "0 FCFA"}
+                {numAmount > 500 ? formatFCFA(netAmountCalculated) : formatFCFA(0)}
               </span>
             </div>
           </div>

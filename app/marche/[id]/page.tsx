@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getStoredProductById } from "@/lib/data/products-store";
-import { formatFCFA } from "@/lib/utils";
+import { formatDisplayCurrency } from "@/lib/currency";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { WhatsAppLogo } from "@/components/WhatsAppLogo";
 import { ProductShareActions } from "./ProductShareActions";
 
@@ -85,6 +86,8 @@ export async function generateMetadata({
   const baseUrl = getBaseUrlFromHeaders();
   const productUrl = `${baseUrl}/marche/${product.id}`;
   const ogImageUrl = `${baseUrl}/api/marche/image/${product.id}`;
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
+  const formatFCFA = (val: number) => formatDisplayCurrency(val, userCurrencyRate);
   const titleWithPrice = `${product.title} — ${formatFCFA(product.price)}`;
   const shortDesc =
     product.description.length > 155
@@ -123,10 +126,12 @@ export default async function ProductPublicPage({
 }: {
   params: { id: string };
 }) {
-  const [product, isActivated] = await Promise.all([
+  const [product, isActivated, userCurrencyRate] = await Promise.all([
     getStoredProductById(params.id),
     checkIsActivatedMember(),
+    getCurrentUserCurrencyRate(),
   ]);
+  const formatFCFA = (val: number) => formatDisplayCurrency(val, userCurrencyRate);
 
   if (!product) {
     notFound();

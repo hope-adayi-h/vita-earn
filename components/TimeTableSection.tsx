@@ -18,7 +18,7 @@ import {
   Check,
   AlertCircle,
 } from "lucide-react";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { submitTriviaAnswerAction, completeGenericTaskAction, transferTaskEarningsAction } from "@/lib/actions/tasks";
 import { PlatformLogo } from "./PlatformLogo";
 
@@ -45,6 +45,7 @@ interface TimeTableSectionProps {
 }
 
 export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   // Définition par défaut des 5 tâches (conforme à la capture d'écran)
   const defaultTasks: TaskItem[] = [
     {
