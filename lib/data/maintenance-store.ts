@@ -37,9 +37,17 @@ export async function getMaintenanceSettings(): Promise<MaintenanceSettings> {
       return defaultSettings();
     }
 
+    let normalizedReopeningAt: string | null = null;
+    if (data.reopening_at) {
+      const parsed = new Date(data.reopening_at);
+      if (!Number.isNaN(parsed.getTime())) {
+        normalizedReopeningAt = parsed.toISOString();
+      }
+    }
+
     return {
       isActive: Boolean(data.is_active),
-      reopeningAt: data.reopening_at ?? null,
+      reopeningAt: normalizedReopeningAt,
       title: data.title ?? "Maintenance en cours",
       message:
         data.message ??
@@ -131,7 +139,7 @@ export async function isMaintenanceActive(
   // Auto-reopen si la date de réouverture est passée
   if (s.reopeningAt) {
     const reopeningDate = new Date(s.reopeningAt);
-    if (reopeningDate <= new Date()) {
+    if (!Number.isNaN(reopeningDate.getTime()) && reopeningDate <= new Date()) {
       // Désactiver automatiquement côté serveur
       try {
         await setMaintenanceSettings({ isActive: false });

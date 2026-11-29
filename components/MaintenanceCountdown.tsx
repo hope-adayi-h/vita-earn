@@ -15,7 +15,9 @@ interface TimeLeft {
 }
 
 function computeTimeLeft(targetIso: string): TimeLeft | null {
+  if (!targetIso) return null;
   const target = new Date(targetIso).getTime();
+  if (Number.isNaN(target)) return null;
   const now = Date.now();
   const diff = target - now;
   if (diff <= 0) return null;
@@ -30,22 +32,39 @@ function computeTimeLeft(targetIso: string): TimeLeft | null {
 export function MaintenanceCountdown({
   reopeningAt,
 }: MaintenanceCountdownProps) {
-  const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(
-    computeTimeLeft(reopeningAt)
-  );
+  const [mounted, setMounted] = useState(false);
+  const [timeLeft, setTimeLeft] = useState<TimeLeft | null>(null);
 
   useEffect(() => {
-    const interval = setInterval(() => {
+    setMounted(true);
+    const update = () => {
       const t = computeTimeLeft(reopeningAt);
       setTimeLeft(t);
+      return t;
+    };
+
+    const initial = update();
+    if (!initial) return;
+
+    const interval = setInterval(() => {
+      const t = update();
       if (!t) clearInterval(interval);
     }, 1000);
     return () => clearInterval(interval);
   }, [reopeningAt]);
 
+  if (!mounted) {
+    return (
+      <div className="flex items-center justify-center gap-2 text-xs text-[#5B6B60] font-semibold">
+        <Clock className="w-4 h-4 text-[#2F7A1A]" />
+        <span>Calcul du compte à rebours...</span>
+      </div>
+    );
+  }
+
   if (!timeLeft) {
     return (
-      <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
+      <div className="flex items-center justify-center gap-2 text-emerald-700 font-black text-sm">
         <Clock className="w-4 h-4" />
         <span>Réouverture imminente...</span>
       </div>

@@ -4,29 +4,40 @@ import { getMaintenanceSettings } from "@/lib/data/maintenance-store";
 import { MaintenanceCountdown } from "@/components/MaintenanceCountdown";
 import { WrenchIcon, Clock } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Maintenance — Vita Earn",
   description: "Le site est temporairement en maintenance. Revenez bientôt.",
 };
 
 export default async function MaintenancePage() {
-  const settings = await getMaintenanceSettings();
+  let settings;
+  try {
+    settings = await getMaintenanceSettings();
+  } catch {
+    // Si la lecture échoue, le site reste ouvert
+    redirect("/");
+  }
 
   // Si le site n'est plus en maintenance, rediriger vers l'accueil
   if (!settings.isActive) {
     redirect("/");
   }
 
-  // Si la date de réouverture est passée, le store a déjà désactivé la maintenance
-  // On vérifie quand même ici pour la cohérence
+  // Valider reopeningAt de manière sûre (vide, invalide ou déjà passé)
+  let validReopeningAt: string | null = null;
   if (settings.reopeningAt) {
     const reopeningDate = new Date(settings.reopeningAt);
-    if (reopeningDate <= new Date()) {
-      redirect("/");
+    if (!Number.isNaN(reopeningDate.getTime())) {
+      if (reopeningDate <= new Date()) {
+        redirect("/");
+      }
+      validReopeningAt = reopeningDate.toISOString();
     }
   }
 
-  const hasCountdown = Boolean(settings.reopeningAt);
+  const hasCountdown = Boolean(validReopeningAt);
 
   return (
     <div className="min-h-screen bg-[#F4F7F0] flex items-center justify-center px-4 py-16">
@@ -51,13 +62,13 @@ export default async function MaintenancePage() {
           </div>
 
           {/* Compte à rebours */}
-          {hasCountdown && settings.reopeningAt && (
+          {hasCountdown && validReopeningAt && (
             <div className="space-y-3">
               <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#5B6B60] uppercase tracking-wider">
                 <Clock className="w-3.5 h-3.5 text-[#2F7A1A]" />
                 <span>Réouverture dans</span>
               </div>
-              <MaintenanceCountdown reopeningAt={settings.reopeningAt} />
+              <MaintenanceCountdown reopeningAt={validReopeningAt} />
             </div>
           )}
 

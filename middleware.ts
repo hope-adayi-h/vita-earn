@@ -25,10 +25,10 @@ async function getMaintenanceState(request: NextRequest): Promise<{
 
     if (!data || !data.is_active) return { isActive: false, bypassUserIds: [] };
 
-    // Auto-reopen si la date est dépassée
+    // Auto-reopen si la date est dépassée (uniquement si date valide)
     if (data.reopening_at) {
       const reopeningDate = new Date(data.reopening_at);
-      if (reopeningDate <= new Date()) {
+      if (!Number.isNaN(reopeningDate.getTime()) && reopeningDate <= new Date()) {
         // Désactiver silencieusement (best-effort)
         supabase
           .from("maintenance_settings")
@@ -65,7 +65,8 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/api/") ||
     path.startsWith("/_next/") ||
     path.startsWith("/images/") ||
-    path === "/favicon.ico"
+    path === "/favicon.ico" ||
+    /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|json)$/i.test(path)
   ) {
     return NextResponse.next();
   }
@@ -115,8 +116,9 @@ export async function middleware(request: NextRequest) {
     return redirectRes;
   }
 
-  // 1c. Routes publiques d'authentification et d'inscription
+  // 1c. Routes publiques d'authentification et d'inscription (et page maintenance)
   const isAuthPath =
+    path === "/maintenance" ||
     path.startsWith("/auth/") ||
     path.startsWith("/register") ||
     path === "/activation" ||
@@ -327,33 +329,30 @@ export async function middleware(request: NextRequest) {
 
   // =========================================================================
   // VÉRIFICATION MAINTENANCE (après détection du rôle, avant auth checks)
-  // /maintenance est toujours accessible (pour afficher la page)
-  // Les admins et les utilisateurs bypass passent toujours
+  // /maintenance, les routes d'authentification (/auth/, /register, /admin/lock),
+  // les admins et les utilisateurs bypass passent toujours
   // =========================================================================
-  if (path !== "/maintenance") {
-    // On vérifie la maintenance seulement si ce n'est pas la page maintenance elle-même
-    const isMaintenancePage = false; // jamais ici, car path !== "/maintenance"
-    void isMaintenancePage; // suppress unused warning
+  const isMaintenanceExemptRoute =
+    path === "/maintenance" ||
+    path.startsWith("/auth/") ||
+    path.startsWith("/register") ||
+    path === "/admin/lock";
 
-    // Récupérer l'userId courant (si connecté)
+  if (!isMaintenanceExemptRoute && !isAdminUser) {
     const currentUserId = sessionUserObj?.id as string | undefined;
-
-    // On fait la vérification uniquement pour les pages non-admin et non-API
-    // (les admins sont déjà identifiés via isAdminUser)
-    if (!isAdminUser) {
-      // Appel async léger (lecture Supabase maintenue en RAM par la DB)
+    try {
       const maintenance = await getMaintenanceState(request);
-
       if (maintenance.isActive) {
-        // L'utilisateur est-il dans la liste de bypass ?
         const isBypassed =
-          currentUserId && maintenance.bypassUserIds.includes(currentUserId);
+          Boolean(currentUserId) &&
+          maintenance.bypassUserIds.includes(currentUserId as string);
 
         if (!isBypassed) {
-          // Bloquer l'accès et rediriger vers /maintenance
           return NextResponse.redirect(new URL("/maintenance", request.url));
         }
       }
+    } catch {
+      // Si la lecture échoue, le site reste ouvert
     }
   }
 
@@ -384,6 +383,7 @@ export async function middleware(request: NextRequest) {
   // pour tout utilisateur non activé. Redirection obligatoire vers /activation.
   if (isAuthenticated && !isAdminUser && !isUserActivated) {
     const isAllowedForUnactivated =
+      path === "/maintenance" ||
       path === "/activation" ||
       path.startsWith("/activation/") ||
       path.startsWith("/auth/") ||
