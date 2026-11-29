@@ -3,12 +3,17 @@ import { headers, cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatFCFA } from "@/lib/utils";
+import { formatDisplayCurrency, formatConvertedNumber } from "@/lib/currency";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { ReferralSection } from "@/components/ReferralSection";
 import { WelcomeBonusCard } from "@/components/WelcomeBonusCard";
 import { TimeTableSection, TaskItem } from "@/components/TimeTableSection";
 import { LiveHomepageBanner } from "@/components/live/LiveHomepageBanner";
-import { fetchAndSyncDailyTasks, getAllTaskValidations, normalizeTaskAliases } from "@/lib/data/tasks-store";
+import {
+  fetchAndSyncDailyTasks,
+  getLockedTaskIds72h,
+  normalizeTaskAliases,
+} from "@/lib/data/tasks-store";
 import { UserAvatar } from "@/components/UserAvatar";
 import { T } from "@/components/T";
 import {
@@ -302,25 +307,13 @@ export default async function HomePage() {
       // Synchronisation dynamique du TimeTable avec les activations réelles de l'administrateur
       const syncedDailyTasks = await fetchAndSyncDailyTasks();
       const todayCompletedTypes = new Set<string>();
-      if (todayTasksHistoryRes?.data) {
-        todayTasksHistoryRes.data.forEach((h: any) => {
-          normalizeTaskAliases(h.task_type).forEach((alias) => todayCompletedTypes.add(alias));
+      const effectiveTaskUserId = effectiveUserId || sessionUser?.id || sessionUser?.username || testUser || "";
+      if (effectiveTaskUserId) {
+        const lockedIds = await getLockedTaskIds72h(effectiveTaskUserId, syncedDailyTasks);
+        lockedIds.forEach((id) => {
+          normalizeTaskAliases(id).forEach((alias) => todayCompletedTypes.add(alias));
         });
       }
-
-      // RÈGLE ANTI-DOUBLON ABSOLUE : Synchronisation croisée avec daily_task_validations.json
-      try {
-        const localValidations = getAllTaskValidations();
-        const todayStr = new Date().toISOString().split("T")[0];
-        const cleanU = (sessionUser?.id || sessionUser?.username || testUser || effectiveUserId || "").toLowerCase();
-        localValidations.forEach((v) => {
-          const vDate = v.validatedDate ? v.validatedDate.slice(0, 10) : "";
-          const vUser = (v.userId || "").toLowerCase();
-          if (vDate === todayStr && (vUser === cleanU || v.userId === effectiveUserId)) {
-            normalizeTaskAliases(v.taskId).forEach((alias) => todayCompletedTypes.add(alias));
-          }
-        });
-      } catch {}
 
       const earningsMap = new Map<string, number>();
       if (userTaskEarnings) {
@@ -597,6 +590,7 @@ export default async function HomePage() {
     Math.round((level1Count / welcomeBonusTarget) * 100)
   );
   const isWelcomeBonusUnlocked = level1Count >= welcomeBonusTarget;
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
 
   return (
     <div className="max-w-xl mx-auto py-2 sm:py-4 space-y-4">
@@ -652,10 +646,10 @@ export default async function HomePage() {
             </div>
             <div className="pl-1.5">
               <span className="text-[10px] font-bold text-white/80 block uppercase tracking-wide">
-                XOF
+                {userCurrencyRate.currencyCode}
               </span>
               <span className="text-lg sm:text-2xl font-black text-white tracking-tight">
-                {totalExpenses.toLocaleString("fr-FR")}
+                {formatConvertedNumber(totalExpenses, userCurrencyRate)}
               </span>
             </div>
           </div>
@@ -674,10 +668,10 @@ export default async function HomePage() {
             </div>
             <div className="pl-1.5">
               <span className="text-[10px] font-bold text-white/80 block uppercase tracking-wide">
-                XOF
+                {userCurrencyRate.currencyCode}
               </span>
               <span className="text-lg sm:text-2xl font-black text-white tracking-tight">
-                {totalEarned.toLocaleString("fr-FR")}
+                {formatConvertedNumber(totalEarned, userCurrencyRate)}
               </span>
             </div>
           </div>
@@ -709,10 +703,10 @@ export default async function HomePage() {
 
         <div className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-            XOF
+            {userCurrencyRate.currencyCode}
           </span>
           <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-            {balance.toLocaleString("fr-FR")}
+            {formatConvertedNumber(balance, userCurrencyRate)}
           </span>
         </div>
       </div>
@@ -742,10 +736,10 @@ export default async function HomePage() {
 
         <div className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-            XOF
+            {userCurrencyRate.currencyCode}
           </span>
           <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-            {totalWithdrawn.toLocaleString("fr-FR")}
+            {formatConvertedNumber(totalWithdrawn, userCurrencyRate)}
           </span>
         </div>
       </div>
@@ -909,7 +903,7 @@ export default async function HomePage() {
                   }`}
                 >
                   {entry.amount >= 0 ? "+" : ""}
-                  {formatFCFA(entry.amount)}
+                  {formatDisplayCurrency(entry.amount, userCurrencyRate)}
                 </span>
               </div>
             ))}

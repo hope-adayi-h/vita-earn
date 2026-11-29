@@ -109,7 +109,7 @@ function RegisterForm() {
       } catch {}
     }
 
-    const finalUpline = (hasUpline ? sponsorName : ((formData.get("upline") as string) || "Aucun")).trim().replace(/^@/, "");
+    const finalUpline = (hasUpline ? sponsorName : "Aucun").trim().replace(/^@/, "");
     formData.set("upline", finalUpline || "Aucun");
     formData.set("termsAccepted", termsAccepted ? "true" : "false");
 
@@ -279,16 +279,9 @@ function RegisterForm() {
               <input
                 type="text"
                 name="upline"
-                value={hasUpline ? sponsorName : undefined}
-                defaultValue={!hasUpline ? "" : undefined}
-                readOnly={hasUpline}
-                placeholder={!hasUpline ? "Nom d'utilisateur ou code du parrain (ex: Espoir)" : ""}
-                onChange={!hasUpline ? (e) => setSponsorName(e.target.value) : undefined}
-                className={`w-full touch-target rounded-xl border px-3.5 text-xs sm:text-sm font-semibold shadow-xs transition-all ${
-                  hasUpline
-                    ? "border-vita-border bg-vita-surface/60 text-vita-text cursor-not-allowed select-none"
-                    : "border-vita-border bg-vita-surface/50 text-vita-text focus:outline-none focus:border-vita-medium focus:bg-white focus:ring-2 focus:ring-vita-bright/30"
-                }`}
+                value={hasUpline ? sponsorName : "Aucun"}
+                readOnly
+                className="w-full touch-target rounded-xl border px-3.5 text-xs sm:text-sm font-semibold shadow-xs transition-all border-vita-border bg-vita-surface/60 text-vita-text cursor-not-allowed select-none"
               />
             </div>
           </div>

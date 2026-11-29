@@ -25,6 +25,7 @@ import {
   Globe,
   ExternalLink,
   Video,
+  Wrench,
 } from "lucide-react";
 
 interface AdminNavbarProps {
@@ -136,6 +137,12 @@ export function AdminNavbar({
       label: "Réglages plateforme",
       href: "/admin/reglages",
       icon: Settings,
+      badge: null,
+    },
+    {
+      label: "Maintenance",
+      href: "/admin/maintenance",
+      icon: Wrench,
       badge: null,
     },
   ];

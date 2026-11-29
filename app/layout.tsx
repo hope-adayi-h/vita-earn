@@ -4,6 +4,8 @@ import "./globals.css";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { AppProvider } from "@/context/AppContext";
+import { CurrencyProvider } from "@/context/CurrencyContext";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { createClient } from "@/lib/supabase/server";
 import { cookies } from "next/headers";
 
@@ -133,15 +135,19 @@ export default async function RootLayout({
     // Si l'environnement de dev n'est pas encore configuré avec Supabase, ne pas bloquer l'affichage
   }
 
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
+
   return (
     <html lang="fr" className={inter.variable}>
       <body className="min-h-screen flex flex-col bg-vita-surface text-vita-text antialiased">
         <AppProvider>
-          <Navbar user={currentUser} />
-          <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
-            {children}
-          </main>
-          <Footer />
+          <CurrencyProvider initialRateInfo={userCurrencyRate}>
+            <Navbar user={currentUser} />
+            <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
+              {children}
+            </main>
+            <Footer />
+          </CurrencyProvider>
         </AppProvider>
       </body>
     </html>

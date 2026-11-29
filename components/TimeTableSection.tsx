@@ -18,7 +18,7 @@ import {
   Check,
   AlertCircle,
 } from "lucide-react";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { submitTriviaAnswerAction, completeGenericTaskAction, transferTaskEarningsAction } from "@/lib/actions/tasks";
 import { PlatformLogo } from "./PlatformLogo";
 
@@ -45,6 +45,7 @@ interface TimeTableSectionProps {
 }
 
 export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   // Définition par défaut des 5 tâches (conforme à la capture d'écran)
   const defaultTasks: TaskItem[] = [
     {
@@ -342,10 +343,14 @@ export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps)
                       <span>Transférer au Solde</span>
                     </button>
                   ) : task.isCompletedToday ? (
-                    <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Complété</span>
-                    </div>
+                    <button
+                      type="button"
+                      disabled
+                      className="touch-target px-3.5 py-1.5 rounded-xl bg-slate-200 text-slate-400 text-xs font-bold flex items-center gap-1.5 cursor-not-allowed"
+                    >
+                      <span>Participer</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
                   ) : task.isActive ? (
                     <button
                       type="button"

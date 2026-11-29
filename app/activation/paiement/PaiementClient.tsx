@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ActivationData } from "../types";
 import { submitActivationPaymentAction } from "../actions";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import { CountrySelect, type Country } from "@/components/CountrySelect";
 import { OperatorLogo } from "@/components/OperatorLogo";
 import { TermsAccordion } from "@/components/TermsAccordion";
@@ -113,6 +113,7 @@ export function PaiementClient({
   alternativePayment,
   autoPaymentSettings,
 }: PaiementClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
 
   const [fullName, setFullName] = useState(

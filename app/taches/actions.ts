@@ -7,8 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getLomeServerTime } from "@/lib/utils/lome-time";
 import {
   fetchAndSyncDailyTasks,
-  hasUserValidatedToday,
-  recordStoredTaskValidation,
+  claimTaskCompletion72h,
   recordQuizSubmission,
 } from "@/lib/data/tasks-store";
 import { findUserByIdentifier } from "@/lib/auth/local-store";
@@ -122,43 +121,29 @@ export async function validateDailyVideoTaskAction(taskId: string): Promise<Task
       };
     }
 
-    // 5. Vérification de l'idempotence stricte (anti-doublon universel)
+    // 5. Plafond de récompense (lu côté serveur)
+    const rewardAmount = Math.max(1, Math.min(todayTask.rewardAmount, 500));
     const effectiveUserId = supabaseAuthId || userId;
     const taskTypeKey = todayTask.taskType || "tiktok";
 
-    if (
-      hasUserValidatedToday(effectiveUserId, taskId, lomeTime.dateStr) ||
-      hasUserValidatedToday(effectiveUserId, taskTypeKey, lomeTime.dateStr)
-    ) {
+    // 6. Verrouillage atomique 72h + anti-double-clic + réactivation admin
+    const claimRes = await claimTaskCompletion72h({
+      userId: effectiveUserId,
+      taskId,
+      won: true,
+      rewardAmount,
+      dateStr: lomeTime.dateStr,
+      lastReactivatedAt: todayTask.lastReactivatedAt,
+    });
+
+    if (!claimRes.allowed) {
       return {
         success: false,
-        message: "Vous avez déjà validé cette tâche aujourd'hui. Votre gain a déjà été crédité.",
+        message:
+          claimRes.error ||
+          "Action non disponible.",
       };
     }
-
-    // Double vérification dans Supabase task_history
-    if (isConfigured && effectiveUserId) {
-      try {
-        const adminClient = createAdminClient();
-        const { data: existingTask } = await adminClient
-          .from("task_history")
-          .select("id")
-          .eq("user_id", effectiveUserId)
-          .eq("task_type", taskTypeKey)
-          .eq("completed_date", lomeTime.dateStr)
-          .maybeSingle();
-
-        if (existingTask) {
-          return {
-            success: false,
-            message: "Vous avez déjà validé cette tâche aujourd'hui. Votre gain a déjà été crédité.",
-          };
-        }
-      } catch {}
-    }
-
-    // 6. Plafond de récompense (lu côté serveur)
-    const rewardAmount = Math.max(1, Math.min(todayTask.rewardAmount, 500));
 
     // 7. Enregistrement dans Supabase dans la cagnotte dédiée user_task_earnings
     if (isConfigured && effectiveUserId) {
@@ -205,21 +190,6 @@ export async function validateDailyVideoTaskAction(taskId: string): Promise<Task
       } catch (err) {
         console.warn("Erreur mise à jour user_task_earnings:", err);
       }
-    }
-
-    // 8. Enregistrement dans le store local
-    const storeRes = recordStoredTaskValidation({
-      userId: effectiveUserId,
-      taskId,
-      rewardAmount,
-      dateStr: lomeTime.dateStr,
-    });
-
-    if (!storeRes.success) {
-      return {
-        success: false,
-        message: storeRes.error || "Erreur lors de la validation.",
-      };
     }
 
     // Revalidation des routes concernées
@@ -353,61 +323,51 @@ export async function submitDailyQuizAction(
 
     const effectiveUserId = supabaseAuthId || userId;
 
-    if (
-      hasUserValidatedToday(effectiveUserId, taskId, lomeTime.dateStr) ||
-      hasUserValidatedToday(effectiveUserId, "trivia", lomeTime.dateStr) ||
-      hasUserValidatedToday(effectiveUserId, "quiz", lomeTime.dateStr)
-    ) {
+    // Calcul du score et de la récompense côté serveur uniquement
+    const questions = activeQuiz.quizQuestions || [];
+    const totalQuestions = questions.length;
+    let correctCount = 0;
+    let earnedReward = 0;
+    let failedQuestion = false;
+
+    for (const q of questions) {
+      if (answers[q.id] === q.correctOptionIndex) {
+        correctCount++;
+        earnedReward += q.rewardAmount || Math.round(activeQuiz.rewardAmount / Math.max(1, totalQuestions));
+      } else {
+        failedQuestion = true;
+      }
+    }
+
+    // Verrouillage atomique 72h (qu'il ait gagné ou non) + anti-double-clic
+    const claimRes = await claimTaskCompletion72h({
+      userId: effectiveUserId,
+      taskId,
+      won: earnedReward > 0,
+      rewardAmount: earnedReward,
+      dateStr: lomeTime.dateStr,
+      lastReactivatedAt: activeQuiz.lastReactivatedAt,
+    });
+
+    if (!claimRes.allowed) {
       return {
         success: false,
         message:
-          "Vous avez déjà complété ou tenté le questionnaire d'aujourd'hui. Une seule tentative autorisée chaque lundi.",
+          claimRes.error ||
+          "Action non disponible.",
         earnedReward: 0,
         score: 0,
         totalQuestions: 0,
       };
     }
 
-    if (isConfigured && effectiveUserId) {
-      try {
-        const adminClient = createAdminClient();
-        const { data: existingTrivia } = await adminClient
-          .from("task_history")
-          .select("id")
-          .eq("user_id", effectiveUserId)
-          .in("task_type", ["trivia", "quiz"])
-          .eq("completed_date", lomeTime.dateStr)
-          .maybeSingle();
-
-        if (existingTrivia) {
-          return {
-            success: false,
-            message:
-              "Vous avez déjà complété ou tenté le questionnaire d'aujourd'hui. Une seule tentative autorisée chaque lundi.",
-            earnedReward: 0,
-            score: 0,
-            totalQuestions: 0,
-          };
-        }
-      } catch {}
-    }
-
-    const quizRes = recordQuizSubmission({
-      userId: effectiveUserId,
-      taskId,
-      dateStr: lomeTime.dateStr,
-      answers,
-    });
-
-    if (!quizRes.success) {
-      return {
-        success: false,
-        message: quizRes.error || "Erreur lors du traitement du questionnaire.",
-        earnedReward: 0,
-        score: 0,
-        totalQuestions: 0,
-      };
-    }
+    const quizRes = {
+      success: true,
+      earnedReward,
+      correctCount,
+      totalQuestions,
+      failedQuestion,
+    };
 
     // RÈGLE ABSOLUE AGENTS.md :
     // Les gains du questionnaire (Trivia / Quiz) sont directement crédités sur le Solde Principal
@@ -616,24 +576,24 @@ export async function validateAdSensePhotoTaskAction(
     }
 
     const effectiveUserId = supabaseAuthId || userId;
-    if (hasUserValidatedToday(effectiveUserId, taskId, lomeTime.dateStr)) {
-      return {
-        success: false,
-        message: "Vous avez déjà validé cette publicité aujourd'hui.",
-      };
-    }
-
     const rewardAmount = Math.max(1, Math.min(todayTask.rewardAmount, 500));
 
-    const storeRes = recordStoredTaskValidation({
+    const claimRes = await claimTaskCompletion72h({
       userId: effectiveUserId,
       taskId,
+      won: true,
       rewardAmount,
       dateStr: lomeTime.dateStr,
+      lastReactivatedAt: todayTask.lastReactivatedAt,
     });
 
-    if (!storeRes.success) {
-      return { success: false, message: storeRes.error || "Erreur de validation." };
+    if (!claimRes.allowed) {
+      return {
+        success: false,
+        message:
+          claimRes.error ||
+          "Action non disponible.",
+      };
     }
 
     // Enregistrement dans Supabase dans la cagnotte dédiée user_task_earnings (ads)

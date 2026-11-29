@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CountryFlag } from "@/components/CountryFlag";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 
 export interface ReferralMember {
   id: string;
@@ -52,6 +52,7 @@ export function EquipeView({
   initialTab = "1",
   referrals = [],
 }: EquipeViewProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const searchParams = useSearchParams();
 
   // Onglet actif déterminé par le paramètre d'URL ?level=1|2|3|inactifs

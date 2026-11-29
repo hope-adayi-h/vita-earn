@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { StoredProduct } from "@/lib/data/products-store";
 import {
   ShoppingBag,
@@ -29,6 +29,7 @@ interface MarketplaceClientProps {
 }
 
 export function MarketplaceClient({ initialProducts, isActivated }: MarketplaceClientProps) {
+  const { formatMoney: formatFCFA } = useCurrency();
   const [products] = useState<StoredProduct[]>(initialProducts);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<"all" | "physical" | "service" | "digital">("all");

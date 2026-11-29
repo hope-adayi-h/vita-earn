@@ -136,21 +136,29 @@ export function UtilisateursClient({
     if (!selectedUser || !selectedCountryToChange) return;
     setModalMessage(null);
     startTransition(async () => {
-      const res = await adminUpdateUserCountryAction({
-        userId: selectedUser.id,
-        identifier: selectedUser.email || selectedUser.username,
-        country: selectedCountryToChange.name,
-      });
+      try {
+        const resp = await fetch(`/api/admin/users/${encodeURIComponent(selectedUser.id)}/country`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            country: selectedCountryToChange.code,
+            identifier: selectedUser.email || selectedUser.username,
+          }),
+        });
+        const res = await resp.json();
 
-      if (res.error) {
-        setModalMessage({ type: "error", text: res.error });
-      } else {
-        setModalMessage({ type: "success", text: res.message || "Pays mis à jour avec succès." });
-        setSelectedUser((prev) => (prev ? { ...prev, country: selectedCountryToChange.name } : null));
-        setUsers((prev) =>
-          prev.map((u) => (u.id === selectedUser.id ? { ...u, country: selectedCountryToChange.name } : u))
-        );
-        setIsEditingCountry(false);
+        if (!resp.ok || res.error) {
+          setModalMessage({ type: "error", text: res.error || "Erreur lors de la mise à jour du pays." });
+        } else {
+          setModalMessage({ type: "success", text: res.message || "Pays mis à jour avec succès." });
+          setSelectedUser((prev) => (prev ? { ...prev, country: selectedCountryToChange.code } : null));
+          setUsers((prev) =>
+            prev.map((u) => (u.id === selectedUser.id ? { ...u, country: selectedCountryToChange.code } : u))
+          );
+          setIsEditingCountry(false);
+        }
+      } catch {
+        setModalMessage({ type: "error", text: "Erreur réseau lors de la mise à jour du pays." });
       }
     });
   };
