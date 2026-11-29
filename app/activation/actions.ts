@@ -354,21 +354,22 @@ export async function startSasPayActivationAction(params: {
       };
     }
 
-    // 1. Créer la session chez SasPay (Option 2 : calcul inverse pour que le débit sur le téléphone du client soit strictement 4 500 FCFA)
+    // 1. Créer la session chez SasPay : montant exact de 4 500 FCFA avec fee_charge_mode = DEDUCTED
+    // (le client paie strictement 4 500 FCFA ; les frais SasPay sont déduits côté marchand après paiement)
     const sessionRes = await saspay.createCheckoutSession({
-      amount: feeInfo.baseAmountForSasPay,
+      amount: feeInfo.nominalAmount,
       currency: "XOF",
       description: "Activation de compte VitaEarn",
       customerEmail: effectiveEmail,
       customerName: effectiveName,
       customerPhone: formattedPhone,
       returnUrl,
+      feeChargeMode: "DEDUCTED",
       metadata: {
         userId: effectiveUserId,
         purpose: "activation",
         nominalAmount: feeInfo.nominalAmount,
         chargeAmount: feeInfo.chargeAmount,
-        baseAmountForSasPay: feeInfo.baseAmountForSasPay,
         estimatedFee: feeInfo.estimatedFee,
         country: userCountry.code,
       },

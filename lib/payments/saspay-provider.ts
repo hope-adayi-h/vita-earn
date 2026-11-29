@@ -32,20 +32,20 @@ export class SasPayPaymentProvider implements PaymentProvider {
     );
 
     const res = await this.client.createCheckoutSession({
-      amount: feeInfo.baseAmountForSasPay,
+      amount: params.amount || feeInfo.nominalAmount,
       currency: params.currency || "XOF",
       description: `Activation compte VitaEarn #${params.userId.substring(0, 8)}`,
       customerEmail: params.customerEmail || "client@vitaearn.com",
       customerName: params.customerName || "Client VitaEarn",
       customerPhone: params.customerPhone,
       returnUrl,
+      feeChargeMode: "DEDUCTED",
       metadata: {
         userId: params.userId,
         purpose: params.purpose,
         idempotencyKey: params.idempotencyKey,
         nominalAmount: feeInfo.nominalAmount,
         chargeAmount: feeInfo.chargeAmount,
-        baseAmountForSasPay: feeInfo.baseAmountForSasPay,
         estimatedFee: feeInfo.estimatedFee,
         country: feeInfo.countryCode,
       },
