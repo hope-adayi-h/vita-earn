@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getMaintenanceSettings } from "@/lib/data/maintenance-store";
 import { MaintenanceCountdown } from "@/components/MaintenanceCountdown";
+import { MaintenanceSecretAccess } from "@/components/MaintenanceSecretAccess";
 import { WrenchIcon, Clock, ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,8 @@ export default async function MaintenancePage() {
   const hasCountdown = Boolean(validReopeningAt);
 
   return (
-    <div className="min-h-screen bg-[#F4F7F0] flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-[#F4F7F0] flex items-center justify-center px-4 py-12 relative">
+      <MaintenanceSecretAccess />
       <div className="max-w-md w-full">
         {/* Carte principale */}
         <div className="bg-white border border-red-200 rounded-3xl p-8 shadow-xl shadow-red-950/5 text-center space-y-6">

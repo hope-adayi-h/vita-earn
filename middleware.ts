@@ -335,7 +335,9 @@ export async function middleware(request: NextRequest) {
   // =========================================================================
   const isMaintenanceExemptRoute =
     path === "/maintenance" ||
-    path === "/admin/lock";
+    path === "/admin/lock" ||
+    (path === "/auth/login" &&
+      request.nextUrl.searchParams.get("acces") === "admin");
 
   if (!isMaintenanceExemptRoute && !isAdminUser) {
     const currentUserId = sessionUserObj?.id as string | undefined;
