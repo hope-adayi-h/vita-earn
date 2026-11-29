@@ -8,8 +8,7 @@ import { getLomeServerTime } from "@/lib/utils/lome-time";
 import {
   getActiveTasksForLome,
   fetchAndSyncDailyTasks,
-  hasUserValidatedToday,
-  normalizeTaskAliases,
+  getLockedTaskIds72h,
   StoredDailyTask,
 } from "@/lib/data/tasks-store";
 import { findUserByIdentifier } from "@/lib/auth/local-store";
@@ -139,39 +138,10 @@ export default async function TachesPage({
     sponsorName: t.sponsorName,
   }));
 
-  const validatedSet = new Set<string>();
-
-  if (userId && activeRawTasks.length > 0) {
-    let dbCompletedTypes: string[] = [];
-    if (isConfigured) {
-      try {
-        const adminClient = createAdminClient();
-        const { data: dbTasks } = await adminClient
-          .from("task_history")
-          .select("task_type")
-          .eq("user_id", userId)
-          .eq("completed_date", lomeTime.dateStr);
-        if (dbTasks) {
-          dbCompletedTypes = dbTasks.map((r) => String(r.task_type || "").toLowerCase());
-        }
-      } catch {}
-    }
-
-    for (const rawTask of activeRawTasks) {
-      const localDone =
-        hasUserValidatedToday(userId, rawTask.id, lomeTime.dateStr) ||
-        hasUserValidatedToday(userId, rawTask.taskType || "", lomeTime.dateStr);
-
-      const aliases = normalizeTaskAliases(rawTask.id);
-      const dbDone = dbCompletedTypes.some((t) => aliases.includes(t));
-
-      if (localDone || dbDone) {
-        validatedSet.add(rawTask.id);
-      }
-    }
-  }
-
-  const validatedTaskIds = Array.from(validatedSet);
+  const validatedTaskIds =
+    userId && activeRawTasks.length > 0
+      ? await getLockedTaskIds72h(userId, activeRawTasks)
+      : [];
 
   return (
     <div className="max-w-xl mx-auto py-3 sm:py-6 space-y-4">

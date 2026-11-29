@@ -4,7 +4,12 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { recordStoredTaskValidation, hasUserValidatedToday } from "@/lib/data/tasks-store";
+import {
+  fetchAndSyncDailyTasks,
+  claimTaskCompletion72h,
+  toggleStoredTaskActive,
+  getCanonicalTaskId,
+} from "@/lib/data/tasks-store";
 
 export interface TaskState {
   id: string;
@@ -249,14 +254,6 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
       !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
 
-    // Réponse correcte = index 1 ("Franc CFA (XOF)")
-    if (choiceIndex !== 1) {
-      return {
-        success: false,
-        message: "Réponse incorrecte. Relisez la question et réessayez pour débloquer votre gain.",
-      };
-    }
-
     const cookieStore = cookies();
     const sessionUserCookie = cookieStore.get("vita_session_user")?.value;
     const testUser = cookieStore.get("vita_test_user")?.value;
@@ -270,8 +267,42 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       } catch {}
     }
 
+    const syncedTasks = await fetchAndSyncDailyTasks();
+    const quizTask = syncedTasks.find((t) => t.id === "task_lundi" || t.taskType === "quiz");
+    if (quizTask && (!quizTask.isActive || quizTask.isDeleted)) {
+      return {
+        success: false,
+        message: "Cette tâche est actuellement désactivée par l'administrateur.",
+      };
+    }
+
     if (!isConfigured) {
-      // Simulation locale
+      const localId = sessionUser?.id || sessionUser?.username || testUser || "";
+      if (!localId) {
+        return { success: false, message: "Vous devez être connecté pour participer." };
+      }
+      const todayStr = new Date().toISOString().split("T")[0];
+      const won = choiceIndex === 1;
+      const claimRes = await claimTaskCompletion72h({
+        userId: localId,
+        taskId: "trivia",
+        won,
+        rewardAmount: won ? 15 : 0,
+        dateStr: todayStr,
+        lastReactivatedAt: quizTask?.lastReactivatedAt,
+      });
+      if (!claimRes.allowed) {
+        return {
+          success: false,
+          message: claimRes.error || "Cette tâche est verrouillée pour vous pendant 72 heures.",
+        };
+      }
+      if (!won) {
+        return {
+          success: false,
+          message: "Réponse incorrecte. Cette tâche est maintenant verrouillée pour 72 heures.",
+        };
+      }
       if (sessionUser) {
         sessionUser.balance = (sessionUser.balance || 0) + 15;
         sessionUser.profit = (sessionUser.profit || 0) + 15;
@@ -355,27 +386,32 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       }
     } catch {}
 
-    // Vérifier si déjà complété aujourd'hui (Supabase + Store local)
+    // Vérifier verrouillage atomique 72h (gain ou échec) + réactivation admin
     const todayStr = new Date().toISOString().split("T")[0];
-    if (hasUserValidatedToday(effectiveUserId, "trivia", todayStr)) {
+    const won = choiceIndex === 1;
+    const claimRes = await claimTaskCompletion72h({
+      userId: effectiveUserId,
+      taskId: "trivia",
+      won,
+      rewardAmount: won ? reward : 0,
+      dateStr: todayStr,
+      lastReactivatedAt: quizTask?.lastReactivatedAt,
+    });
+
+    if (!claimRes.allowed) {
       return {
         success: false,
-        message: "Vous avez déjà validé votre questionnaire d'aujourd'hui. Revenez à la prochaine session !",
+        message:
+          claimRes.error ||
+          "Cette tâche est verrouillée pour vous pendant 72 heures.",
       };
     }
 
-    const { data: existingHistory } = await adminClient
-      .from("task_history")
-      .select("id")
-      .eq("user_id", effectiveUserId)
-      .eq("task_type", "trivia")
-      .eq("completed_date", todayStr)
-      .maybeSingle();
-
-    if (existingHistory) {
+    if (!won) {
       return {
         success: false,
-        message: "Vous avez déjà validé votre questionnaire d'aujourd'hui. Revenez à la prochaine session !",
+        message:
+          "Réponse incorrecte. Cette tâche est maintenant verrouillée pour 72 heures.",
       };
     }
 
@@ -446,16 +482,6 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       });
     }
 
-    // 5. Mettre à jour également le store local pour anti-doublon universel
-    try {
-      recordStoredTaskValidation({
-        userId: effectiveUserId,
-        taskId: "trivia",
-        rewardAmount: reward,
-        dateStr: todayStr,
-      });
-    } catch {}
-
     // 6. Mettre à jour le cookie de session pour reflet instantané dans l'interface
     if (sessionUser) {
       try {
@@ -518,7 +544,38 @@ export async function completeGenericTaskAction(taskType: string) {
       } catch {}
     }
 
+    const syncedTasksForGeneric = await fetchAndSyncDailyTasks();
+    const canonicalGenericId = getCanonicalTaskId(taskType);
+    const genericTask = syncedTasksForGeneric.find(
+      (t) => t.id === canonicalGenericId || t.taskType === taskType
+    );
+    if (genericTask && (!genericTask.isActive || genericTask.isDeleted)) {
+      return {
+        success: false,
+        message: "Cette tâche est actuellement désactivée par l'administrateur.",
+      };
+    }
+
     if (!isConfigured) {
+      const localId = sessionUser?.id || sessionUser?.username || testUser || "";
+      if (!localId) {
+        return { success: false, message: "Vous devez être connecté pour participer." };
+      }
+      const todayStr = new Date().toISOString().split("T")[0];
+      const claimRes = await claimTaskCompletion72h({
+        userId: localId,
+        taskId: taskType,
+        won: true,
+        rewardAmount: reward,
+        dateStr: todayStr,
+        lastReactivatedAt: genericTask?.lastReactivatedAt,
+      });
+      if (!claimRes.allowed) {
+        return {
+          success: false,
+          message: claimRes.error || "Cette tâche est verrouillée pour vous pendant 72 heures.",
+        };
+      }
       return {
         success: true,
         reward,
@@ -591,27 +648,22 @@ export async function completeGenericTaskAction(taskType: string) {
 
     const todayStr = new Date().toISOString().split("T")[0];
 
-    // RÈGLE ANTI-DOUBLON UNIFIÉE : Vérifier store local et Supabase
-    if (hasUserValidatedToday(effectiveUserId, taskType, todayStr)) {
+    // Verrouillage atomique 72h + anti-double-clic + réactivation admin
+    const claimRes = await claimTaskCompletion72h({
+      userId: effectiveUserId,
+      taskId: taskType,
+      won: true,
+      rewardAmount: taskReward,
+      dateStr: todayStr,
+      lastReactivatedAt: genericTask?.lastReactivatedAt,
+    });
+
+    if (!claimRes.allowed) {
       return {
         success: false,
-        message: "Vous avez déjà accompli cette tâche aujourd'hui. Rendez-vous au prochain créneau !",
-      };
-    }
-
-    // Vérifier historique journalier Supabase (1 seule fois par jour)
-    const { data: existingHistory } = await adminClient
-      .from("task_history")
-      .select("id")
-      .eq("user_id", effectiveUserId)
-      .eq("task_type", taskType)
-      .eq("completed_date", todayStr)
-      .maybeSingle();
-
-    if (existingHistory) {
-      return {
-        success: false,
-        message: "Vous avez déjà accompli cette tâche aujourd'hui. Rendez-vous au prochain créneau !",
+        message:
+          claimRes.error ||
+          "Cette tâche est verrouillée pour vous pendant 72 heures.",
       };
     }
 
@@ -651,16 +703,6 @@ export async function completeGenericTaskAction(taskType: string) {
         last_completed_at: new Date().toISOString(),
       });
     }
-
-    // RÈGLE ANTI-DOUBLON : enregistrer également dans le store local
-    try {
-      recordStoredTaskValidation({
-        userId: effectiveUserId,
-        taskId: taskType,
-        rewardAmount: taskReward,
-        dateStr: todayStr,
-      });
-    } catch {}
 
     revalidatePath("/");
     revalidatePath("/taches");
@@ -801,6 +843,8 @@ export async function adminToggleTaskAction(taskType: string, isActive: boolean)
     if (profile?.role !== "admin") {
       return { success: false, message: "Action réservée aux administrateurs." };
     }
+
+    toggleStoredTaskActive(getCanonicalTaskId(taskType), isActive);
 
     const { error } = await adminClient
       .from("task_definitions")

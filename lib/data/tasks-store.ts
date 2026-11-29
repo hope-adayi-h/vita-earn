@@ -26,6 +26,7 @@ export interface StoredDailyTask {
   rewardAmount: number; // FCFA
   isActive: boolean;
   isDeleted: boolean;
+  lastReactivatedAt?: string;
   createdAt: string;
   updatedAt: string;
 
@@ -387,11 +388,17 @@ export function toggleStoredTaskActive(id: string, isActive: boolean): boolean {
   const task = tasks.find((t) => t.id === id);
   if (!task) return false;
 
+  const nowIso = new Date().toISOString();
   task.isActive = isActive;
-  task.updatedAt = new Date().toISOString();
+  task.updatedAt = nowIso;
+  if (isActive) {
+    // La réactivation remet le compteur à zéro pour tout le monde
+    task.lastReactivatedAt = nowIso;
+  }
 
   writeTasksToFile(tasks);
   syncTasksToSupabase(tasks).catch(() => {});
+  syncTaskReactivationToSupabase(getCanonicalTaskId(id), isActive, task.lastReactivatedAt).catch(() => {});
 
   return true;
 }
@@ -406,6 +413,10 @@ export function toggleAllStoredTasksActive(isActive: boolean): boolean {
   for (const t of tasks) {
     t.isActive = isActive;
     t.updatedAt = now;
+    if (isActive) {
+      t.lastReactivatedAt = now;
+    }
+    syncTaskReactivationToSupabase(getCanonicalTaskId(t.id), isActive, t.lastReactivatedAt).catch(() => {});
   }
 
   writeTasksToFile(tasks);
@@ -713,4 +724,264 @@ export function recordQuizSubmission(params: {
     totalQuestions,
     failedQuestion,
   };
+}
+
+// ============================================================================
+// VERROUILLAGE 72 HEURES + RÉACTIVATION ADMIN + VERROU ANTI-CONCURRENCE
+// ============================================================================
+const TASK_COOLDOWN_MS = 72 * 60 * 60 * 1000;
+const inFlightTaskLocks = new Set<string>();
+
+export function getCanonicalTaskId(taskIdOrType: string): string {
+  const t = (taskIdOrType || "").toLowerCase().trim();
+  if (t === "task_lundi" || t === "trivia" || t === "quiz" || t === "task_trivia" || t === "task_quiz") {
+    return "task_lundi";
+  }
+  if (t === "task_mardi" || t === "tiktok" || t === "task_tiktok") {
+    return "task_mardi";
+  }
+  if (t === "task_mercredi" || t === "youtube" || t === "task_youtube") {
+    return "task_mercredi";
+  }
+  if (t === "task_jeudi" || t === "ads" || t === "adsense" || t === "task_ads" || t === "task_adsense") {
+    return "task_jeudi";
+  }
+  if (t === "task_vendredi" || t === "instagram" || t === "task_instagram") {
+    return "task_vendredi";
+  }
+  return t;
+}
+
+export async function syncTaskReactivationToSupabase(
+  canonicalTaskId: string,
+  isActive: boolean,
+  lastReactivatedAt?: string
+): Promise<void> {
+  try {
+    const isConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
+
+    if (!isConfigured) return;
+
+    const adminClient = createAdminClient();
+    await adminClient.from("task_reactivation_state").upsert(
+      {
+        task_id: canonicalTaskId,
+        is_active: isActive,
+        last_reactivated_at: lastReactivatedAt || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "task_id" }
+    );
+  } catch {}
+}
+
+function getEffectiveReactivatedAt(task?: StoredDailyTask | null): string {
+  return task?.lastReactivatedAt || "2026-01-01T00:00:00.000Z";
+}
+
+/**
+ * Vérifie côté serveur si une tâche est verrouillée (72h) pour un utilisateur donné,
+ * en ne comptant que les complétions postérieures à la dernière réactivation admin.
+ */
+export async function isTaskLockedForUser72h(
+  userId: string,
+  taskIdOrType: string,
+  lastReactivatedAt?: string
+): Promise<{ locked: boolean; lockedUntil?: string }> {
+  if (!userId || !taskIdOrType) return { locked: false };
+
+  const canonicalId = getCanonicalTaskId(taskIdOrType);
+  const reactivatedMs = lastReactivatedAt
+    ? new Date(lastReactivatedAt).getTime()
+    : new Date("2026-01-01T00:00:00.000Z").getTime();
+  const nowMs = Date.now();
+
+  // 1. Vérifier dans Supabase task_completions
+  const isConfigured =
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
+
+  if (isConfigured) {
+    try {
+      const adminClient = createAdminClient();
+      const cutoffIso = new Date(Math.max(reactivatedMs, nowMs - TASK_COOLDOWN_MS)).toISOString();
+      const { data, error } = await adminClient
+        .from("task_completions")
+        .select("completed_at")
+        .eq("user_id", userId)
+        .eq("task_id", canonicalId)
+        .gte("completed_at", cutoffIso)
+        .order("completed_at", { ascending: false })
+        .limit(1);
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const compMs = new Date(data[0].completed_at).getTime();
+        if (compMs >= reactivatedMs && nowMs - compMs < TASK_COOLDOWN_MS) {
+          return {
+            locked: true,
+            lockedUntil: new Date(compMs + TASK_COOLDOWN_MS).toISOString(),
+          };
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Vérifier dans le fichier local daily_task_validations.json
+  const validations = getAllTaskValidations();
+  const cleanUser = userId.toLowerCase().trim();
+  const aliases = normalizeTaskAliases(taskIdOrType);
+
+  for (const v of validations) {
+    const userMatches =
+      v.userId === userId || v.userId.toLowerCase().trim() === cleanUser;
+    if (!userMatches) continue;
+
+    const vTask = (v.taskId || "").toLowerCase().trim();
+    if (!aliases.includes(vTask)) continue;
+
+    const compMs = new Date(v.createdAt).getTime();
+    if (!Number.isNaN(compMs) && compMs >= reactivatedMs && nowMs - compMs < TASK_COOLDOWN_MS) {
+      return {
+        locked: true,
+        lockedUntil: new Date(compMs + TASK_COOLDOWN_MS).toISOString(),
+      };
+    }
+  }
+
+  return { locked: false };
+}
+
+/**
+ * Retourne la liste des IDs/types de tâches verrouillées pendant 72h pour cet utilisateur.
+ */
+export async function getLockedTaskIds72h(
+  userId: string,
+  tasks: StoredDailyTask[]
+): Promise<string[]> {
+  if (!userId || tasks.length === 0) return [];
+  const lockedIds: string[] = [];
+
+  for (const t of tasks) {
+    const res = await isTaskLockedForUser72h(
+      userId,
+      t.id,
+      getEffectiveReactivatedAt(t)
+    );
+    if (res.locked) {
+      lockedIds.push(t.id);
+      if (t.taskType) lockedIds.push(t.taskType);
+    }
+  }
+
+  return lockedIds;
+}
+
+/**
+ * Tente de réserver et d'enregistrer atomiquement la complétion d'une tâche (72h cooldown).
+ * Protège contre double-clic, onglets multiples et requêtes simultanées.
+ */
+export async function claimTaskCompletion72h(params: {
+  userId: string;
+  taskId: string;
+  won: boolean;
+  rewardAmount: number;
+  dateStr: string;
+  lastReactivatedAt?: string;
+}): Promise<{ allowed: boolean; error?: string; lockedUntil?: string }> {
+  const { userId, taskId, won, rewardAmount, dateStr, lastReactivatedAt } = params;
+  const canonicalId = getCanonicalTaskId(taskId);
+  const lockKey = `${userId.toLowerCase().trim()}::${canonicalId}`;
+
+  if (inFlightTaskLocks.has(lockKey)) {
+    return {
+      allowed: false,
+      error: "Traitement déjà en cours pour cette tâche. Veuillez patienter.",
+    };
+  }
+
+  inFlightTaskLocks.add(lockKey);
+
+  try {
+    const effectiveReactivated = lastReactivatedAt || "2026-01-01T00:00:00.000Z";
+
+    // 1. Vérification atomique côté PostgreSQL (pg_advisory_xact_lock)
+    const isConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
+
+    if (isConfigured) {
+      try {
+        const adminClient = createAdminClient();
+        const { data: rpcData, error: rpcErr } = await adminClient.rpc(
+          "attempt_complete_task",
+          {
+            p_user_id: userId,
+            p_task_id: canonicalId,
+            p_won: won,
+            p_reward_amount: Math.max(0, Math.round(rewardAmount)),
+            p_reactivated_at: effectiveReactivated,
+          }
+        );
+
+        if (!rpcErr && Array.isArray(rpcData) && rpcData.length > 0) {
+          const row = rpcData[0] as { allowed: boolean; locked_until?: string };
+          if (!row.allowed) {
+            return {
+              allowed: false,
+              lockedUntil: row.locked_until,
+              error:
+                "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+            };
+          }
+        } else if (rpcErr) {
+          // Si la fonction RPC n'est pas encore déployée, repli sur la vérification directe
+          const check = await isTaskLockedForUser72h(userId, canonicalId, effectiveReactivated);
+          if (check.locked) {
+            return {
+              allowed: false,
+              lockedUntil: check.lockedUntil,
+              error:
+                "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+            };
+          }
+        }
+      } catch {}
+    }
+
+    // 2. Vérification + enregistrement dans le store local
+    const localCheck = await isTaskLockedForUser72h(userId, canonicalId, effectiveReactivated);
+    if (localCheck.locked) {
+      return {
+        allowed: false,
+        lockedUntil: localCheck.lockedUntil,
+        error:
+          "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+      };
+    }
+
+    const filePath = ensureValidationsFile();
+    const validations = getAllTaskValidations();
+    validations.push({
+      id: `val72_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      userId,
+      taskId: canonicalId,
+      validatedDate: dateStr,
+      rewardAmount: Math.max(0, Math.round(rewardAmount)),
+      status: won ? "success" : "failed",
+      createdAt: new Date().toISOString(),
+    });
+
+    try {
+      fs.writeFileSync(filePath, JSON.stringify(validations, null, 2), "utf-8");
+    } catch {}
+
+    return {
+      allowed: true,
+      lockedUntil: new Date(Date.now() + TASK_COOLDOWN_MS).toISOString(),
+    };
+  } finally {
+    inFlightTaskLocks.delete(lockKey);
+  }
 }
