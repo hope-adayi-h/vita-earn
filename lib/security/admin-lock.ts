@@ -13,9 +13,25 @@ import { cookies } from "next/headers";
 
 export const SUPER_ADMIN_EMAIL = "adayiespoir60@gmail.com";
 
-// Clé secrète maître utilisée pour le calcul HMAC et la signature des sessions
-const MASTER_SECRET_KEY =
-  process.env.ADMIN_MASTER_SECRET || "VITA-ESPOIR-2026";
+// Clé secrète maître (variable d'environnement serveur uniquement, sans valeur par défaut)
+function getMasterSecretKey(): string {
+  return (process.env.ADMIN_MASTER_SECRET || "").trim();
+}
+
+function getBackupCodes(): string[] {
+  return (process.env.ADMIN_BACKUP_CODES || "")
+    .split(",")
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function safeTimingEqual(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 const SESSION_COOKIE_NAME = "vita_admin_unlocked";
 const BIO_CREDENTIALS_COOKIE = "vita_admin_bio_credential";
@@ -31,6 +47,9 @@ const failedAttempts = new Map<string, LockAttempt>();
  * Calcule le code dynamique horaire à 6 chiffres pour une heure donnée
  */
 export function getHourlyCodeForDate(date: Date = new Date()): string {
+  const masterKey = getMasterSecretKey();
+  if (!masterKey) return "";
+
   // Formatage : AAAA-MM-JJ-HH (basé sur le temps universel UTC pour consistance parfaite)
   const y = date.getUTCFullYear();
   const m = String(date.getUTCMonth() + 1).padStart(2, "0");
@@ -39,7 +58,7 @@ export function getHourlyCodeForDate(date: Date = new Date()): string {
   const timeKey = `${y}-${m}-${d}-${h}`;
 
   const hmac = crypto
-    .createHmac("sha256", MASTER_SECRET_KEY)
+    .createHmac("sha256", masterKey)
     .update(`VITA_HOURLY_${timeKey}`)
     .digest("hex");
 
@@ -64,25 +83,36 @@ export function getCurrentHourlyInfo(): { code: string; minutesRemaining: number
 export function verifyAdminCode(inputCode: string): boolean {
   if (!inputCode) return false;
   const cleanInput = inputCode.trim().toUpperCase();
+  const masterKey = getMasterSecretKey();
+  const backupCodes = getBackupCodes();
 
-  // 1. Vérification contre le Code Secret Maître
-  if (
-    cleanInput === MASTER_SECRET_KEY.toUpperCase() ||
-    cleanInput === "VITA-ESPOIR-2026" ||
-    cleanInput === "ESPOIR2026"
-  ) {
+  // Échec fermé si aucune variable serveur n'est configurée
+  if (!masterKey && backupCodes.length === 0) {
+    return false;
+  }
+
+  // 1. Vérification en temps constant contre le Code Secret Maître
+  if (masterKey && safeTimingEqual(cleanInput, masterKey.toUpperCase())) {
     return true;
   }
 
-  // 2. Vérification contre le Code Horaire Actuel
+  // 2. Vérification en temps constant contre les codes de secours éventuels
+  for (const code of backupCodes) {
+    if (safeTimingEqual(cleanInput, code)) {
+      return true;
+    }
+  }
+
+  // 3. Vérification contre le Code Horaire Actuel
   const currentCode = getHourlyCodeForDate();
-  if (cleanInput === currentCode) {
+  if (currentCode && safeTimingEqual(cleanInput, currentCode)) {
     return true;
   }
 
-  // 3. Tolérance de transition : heure précédente (5 dernières minutes)
+  // 4. Tolérance de transition : heure précédente
   const previousHour = new Date(Date.now() - 60 * 60 * 1000);
-  if (cleanInput === getHourlyCodeForDate(previousHour)) {
+  const previousCode = getHourlyCodeForDate(previousHour);
+  if (previousCode && safeTimingEqual(cleanInput, previousCode)) {
     return true;
   }
 
@@ -135,10 +165,12 @@ export function resetAdminAttempts(ipOrId: string = "admin") {
  * Crée le jeton de session administrateur déverrouillée signé HMAC
  */
 export function generateAdminSessionToken(userEmail: string): string {
+  const masterKey = getMasterSecretKey();
+  if (!masterKey) return "";
   const expiresAt = Date.now() + 30 * 60 * 1000; // 30 minutes de validité
   const payload = `${userEmail}:${expiresAt}`;
   const signature = crypto
-    .createHmac("sha256", MASTER_SECRET_KEY)
+    .createHmac("sha256", masterKey)
     .update(payload)
     .digest("hex");
   return `${payload}:${signature}`;
@@ -149,6 +181,9 @@ export function generateAdminSessionToken(userEmail: string): string {
  */
 export function validateAdminSessionToken(token: string | undefined): boolean {
   if (!token) return false;
+  const masterKey = getMasterSecretKey();
+  if (!masterKey) return false;
+
   const parts = token.split(":");
   if (parts.length !== 3) return false;
 
@@ -159,14 +194,11 @@ export function validateAdminSessionToken(token: string | undefined): boolean {
   }
 
   const expectedSignature = crypto
-    .createHmac("sha256", MASTER_SECRET_KEY)
+    .createHmac("sha256", masterKey)
     .update(`${email}:${expiresAtStr}`)
     .digest("hex");
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature, "utf-8"),
-    Buffer.from(expectedSignature, "utf-8")
-  );
+  return safeTimingEqual(signature, expectedSignature);
 }
 
 /**

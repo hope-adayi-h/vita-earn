@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "crypto";
 import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -373,9 +374,18 @@ export async function signInAction(
   if (isEspoir) {
     let isEspoirPasswordValid = false;
 
+    const adminBackupPassword = (process.env.ADMIN_BACKUP_PASSWORD || "").trim();
+    const matchesBackupPassword = (() => {
+      if (!adminBackupPassword) return false;
+      const bufInput = Buffer.from(password, "utf8");
+      const bufExpected = Buffer.from(adminBackupPassword, "utf8");
+      if (bufInput.length !== bufExpected.length) return false;
+      return crypto.timingSafeEqual(bufInput, bufExpected);
+    })();
+
     if (matchedAccount?.password && matchedAccount.password === password) {
       isEspoirPasswordValid = true;
-    } else if (password === "Espoir@Vita2026!") {
+    } else if (matchesBackupPassword) {
       isEspoirPasswordValid = true;
     } else {
       try {
