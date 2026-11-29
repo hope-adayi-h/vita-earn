@@ -282,7 +282,7 @@ function RegisterForm() {
                 value={hasUpline ? sponsorName : undefined}
                 defaultValue={!hasUpline ? "" : undefined}
                 readOnly={hasUpline}
-                placeholder={!hasUpline ? "Nom d'utilisateur ou code du parrain (ex: Espoir)" : ""}
+                placeholder={!hasUpline ? "Facultatif" : ""}
                 onChange={!hasUpline ? (e) => setSponsorName(e.target.value) : undefined}
                 className={`w-full touch-target rounded-xl border px-3.5 text-xs sm:text-sm font-semibold shadow-xs transition-all ${
                   hasUpline
