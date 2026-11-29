@@ -141,7 +141,7 @@ export async function validateDailyVideoTaskAction(taskId: string): Promise<Task
         success: false,
         message:
           claimRes.error ||
-          "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          "Action non disponible.",
       };
     }
 
@@ -354,7 +354,7 @@ export async function submitDailyQuizAction(
         success: false,
         message:
           claimRes.error ||
-          "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          "Action non disponible.",
         earnedReward: 0,
         score: 0,
         totalQuestions: 0,
@@ -592,7 +592,7 @@ export async function validateAdSensePhotoTaskAction(
         success: false,
         message:
           claimRes.error ||
-          "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          "Action non disponible.",
       };
     }
 

@@ -294,13 +294,13 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       if (!claimRes.allowed) {
         return {
           success: false,
-          message: claimRes.error || "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          message: claimRes.error || "Action non disponible.",
         };
       }
       if (!won) {
         return {
           success: false,
-          message: "Réponse incorrecte. Cette tâche est maintenant verrouillée pour 72 heures.",
+          message: "Réponse incorrecte.",
         };
       }
       if (sessionUser) {
@@ -403,7 +403,7 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
         success: false,
         message:
           claimRes.error ||
-          "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          "Action non disponible.",
       };
     }
 
@@ -411,7 +411,7 @@ export async function submitTriviaAnswerAction(choiceIndex: number) {
       return {
         success: false,
         message:
-          "Réponse incorrecte. Cette tâche est maintenant verrouillée pour 72 heures.",
+          "Réponse incorrecte.",
       };
     }
 
@@ -573,7 +573,7 @@ export async function completeGenericTaskAction(taskType: string) {
       if (!claimRes.allowed) {
         return {
           success: false,
-          message: claimRes.error || "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          message: claimRes.error || "Action non disponible.",
         };
       }
       return {
@@ -663,7 +663,7 @@ export async function completeGenericTaskAction(taskType: string) {
         success: false,
         message:
           claimRes.error ||
-          "Cette tâche est verrouillée pour vous pendant 72 heures.",
+          "Action non disponible.",
       };
     }
 

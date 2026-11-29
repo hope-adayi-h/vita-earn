@@ -931,8 +931,7 @@ export async function claimTaskCompletion72h(params: {
             return {
               allowed: false,
               lockedUntil: row.locked_until,
-              error:
-                "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+              error: "Action non disponible.",
             };
           }
         } else if (rpcErr) {
@@ -942,8 +941,7 @@ export async function claimTaskCompletion72h(params: {
             return {
               allowed: false,
               lockedUntil: check.lockedUntil,
-              error:
-                "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+              error: "Action non disponible.",
             };
           }
         }
@@ -956,8 +954,7 @@ export async function claimTaskCompletion72h(params: {
       return {
         allowed: false,
         lockedUntil: localCheck.lockedUntil,
-        error:
-          "Cette tâche est verrouillée pour vous pendant 72 heures après sa complétion.",
+        error: "Action non disponible.",
       };
     }
 

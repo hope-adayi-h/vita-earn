@@ -584,29 +584,26 @@ export function TachesClient({
               </div>
 
               {/* Bouton de soumission du quiz */}
-              {!hasValidated ? (
-                <button
-                  type="button"
-                  onClick={handleSubmitQuiz}
-                  disabled={isPending}
-                  className="w-full touch-target min-h-[48px] rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-700 hover:from-purple-700 hover:to-indigo-800 text-white font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 shadow-md hover:shadow-lg active:scale-98 transition-all cursor-pointer"
-                >
-                  {isPending ? (
-                    <span>Validation en cours...</span>
-                  ) : (
-                    <>
-                      <Check className="w-5 h-5 text-white" />
-                      <span>Valider mes réponses et encaisser mes gains</span>
-                      <ArrowRight className="w-4 h-4 text-white/80" />
-                    </>
-                  )}
-                </button>
-              ) : (
-                <div className="p-4 rounded-2xl bg-slate-100 text-slate-700 text-center text-xs font-bold flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Questionnaire soumis pour ce lundi (1 seule chance terminée).</span>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleSubmitQuiz}
+                disabled={isPending || hasValidated}
+                className={`w-full touch-target min-h-[48px] rounded-2xl font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 transition-all ${
+                  hasValidated
+                    ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    : "bg-gradient-to-r from-purple-600 to-indigo-700 hover:from-purple-700 hover:to-indigo-800 text-white shadow-md hover:shadow-lg active:scale-98 cursor-pointer"
+                }`}
+              >
+                {isPending ? (
+                  <span>Validation en cours...</span>
+                ) : (
+                  <>
+                    <Check className={`w-5 h-5 ${hasValidated ? "text-slate-400" : "text-white"}`} />
+                    <span>Valider mes réponses et encaisser mes gains</span>
+                    <ArrowRight className={`w-4 h-4 ${hasValidated ? "text-slate-400" : "text-white/80"}`} />
+                  </>
+                )}
+              </button>
             </div>
           )}
 
@@ -650,38 +647,33 @@ export function TachesClient({
               )}
 
               {/* Bouton de validation vidéo */}
-              {!hasValidated ? (
-                <button
-                  type="button"
-                  onClick={handleValidateVideo}
-                  disabled={!hasCompletedVideoTimer || isPending}
-                  className={`w-full touch-target min-h-[48px] rounded-2xl font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 shadow-md transition-all ${
-                    hasCompletedVideoTimer
-                      ? "bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white cursor-pointer ring-2 ring-emerald-500/30"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                  }`}
-                >
-                  {isPending ? (
-                    <span>Validation en cours...</span>
-                  ) : hasCompletedVideoTimer ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-white" />
-                      <span>Valider la vidéo et encaisser {formatFCFA(todayTask.rewardAmount)}</span>
-                      <ArrowRight className="w-4 h-4 text-white/80" />
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4 text-slate-400" />
-                      <span>Visionnez la vidéo ({videoCountdown}s restantes)</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center text-xs font-bold flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Tâche vidéo déjà validée pour aujourd&apos;hui. Gain crédité dans votre cagnotte !</span>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleValidateVideo}
+                disabled={hasValidated || !hasCompletedVideoTimer || isPending}
+                className={`w-full touch-target min-h-[48px] rounded-2xl font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 transition-all ${
+                  hasValidated
+                    ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    : hasCompletedVideoTimer
+                    ? "bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white cursor-pointer shadow-md ring-2 ring-emerald-500/30"
+                    : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-md"
+                }`}
+              >
+                {isPending ? (
+                  <span>Validation en cours...</span>
+                ) : hasValidated || hasCompletedVideoTimer ? (
+                  <>
+                    <CheckCircle2 className={`w-5 h-5 ${hasValidated ? "text-slate-400" : "text-white"}`} />
+                    <span>Valider la vidéo et encaisser {formatFCFA(todayTask.rewardAmount)}</span>
+                    <ArrowRight className={`w-4 h-4 ${hasValidated ? "text-slate-400" : "text-white/80"}`} />
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4 text-slate-400" />
+                    <span>Visionnez la vidéo ({videoCountdown}s restantes)</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
 
@@ -746,38 +738,33 @@ export function TachesClient({
               )}
 
               {/* Bouton de validation AdSense */}
-              {!hasValidated ? (
-                <button
-                  type="button"
-                  onClick={handleValidateAdSensePhoto}
-                  disabled={!hasCompletedTimer || isPending}
-                  className={`w-full touch-target min-h-[48px] rounded-2xl font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 shadow-md transition-all ${
-                    hasCompletedTimer
-                      ? "bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white cursor-pointer ring-2 ring-emerald-500/30"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                  }`}
-                >
-                  {isPending ? (
-                    <span>Validation en cours...</span>
-                  ) : hasCompletedTimer ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-white" />
-                      <span>Valider l&apos;annonce et encaisser {formatFCFA(todayTask.rewardAmount)}</span>
-                      <ArrowRight className="w-4 h-4 text-white/80" />
-                    </>
-                  ) : (
-                    <>
-                      <Lock className="w-4 h-4 text-slate-400" />
-                      <span>Visualisez la photo pendant encore {countdown}s</span>
-                    </>
-                  )}
-                </button>
-              ) : (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center text-xs font-bold flex items-center justify-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Publicité du jeudi validée avec succès. Gain crédité !</span>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleValidateAdSensePhoto}
+                disabled={hasValidated || !hasCompletedTimer || isPending}
+                className={`w-full touch-target min-h-[48px] rounded-2xl font-black text-sm py-3.5 px-4 flex items-center justify-center gap-2 transition-all ${
+                  hasValidated
+                    ? "bg-slate-200 text-slate-400 cursor-not-allowed"
+                    : hasCompletedTimer
+                    ? "bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white cursor-pointer shadow-md ring-2 ring-emerald-500/30"
+                    : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-md"
+                }`}
+              >
+                {isPending ? (
+                  <span>Validation en cours...</span>
+                ) : hasValidated || hasCompletedTimer ? (
+                  <>
+                    <CheckCircle2 className={`w-5 h-5 ${hasValidated ? "text-slate-400" : "text-white"}`} />
+                    <span>Valider l&apos;annonce et encaisser {formatFCFA(todayTask.rewardAmount)}</span>
+                    <ArrowRight className={`w-4 h-4 ${hasValidated ? "text-slate-400" : "text-white/80"}`} />
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4 text-slate-400" />
+                    <span>Visualisez la photo pendant encore {countdown}s</span>
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>
