@@ -306,6 +306,11 @@ export function Navbar({ user }: NavbarProps) {
     setHelpModalOpen(true);
   };
 
+  // Masquer complètement la barre de navigation sur la page de maintenance
+  if (pathname === "/maintenance" || pathname.startsWith("/maintenance/")) {
+    return null;
+  }
+
   return (
     <>
       <header className="sticky top-0 z-40 bg-white/80 dark:bg-[#131E17]/80 backdrop-blur-xl backdrop-saturate-150 border-b border-gray-200/60 dark:border-[#1E2E24]/70 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.06)] transition-all">

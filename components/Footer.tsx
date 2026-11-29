@@ -8,8 +8,12 @@ export function Footer() {
   const { t } = useApp();
   const pathname = usePathname() || "";
 
-  // Ne pas afficher le footer public sur l'administration
-  if (pathname.startsWith("/admin")) {
+  // Ne pas afficher le footer public sur l'administration ni sur la page de maintenance
+  if (
+    pathname.startsWith("/admin") ||
+    pathname === "/maintenance" ||
+    pathname.startsWith("/maintenance/")
+  ) {
     return null;
   }
 

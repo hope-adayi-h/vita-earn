@@ -55,8 +55,8 @@ export function MaintenanceCountdown({
 
   if (!mounted) {
     return (
-      <div className="flex items-center justify-center gap-2 text-xs text-[#5B6B60] font-semibold">
-        <Clock className="w-4 h-4 text-[#2F7A1A]" />
+      <div className="flex items-center justify-center gap-2 text-xs text-red-600 font-semibold">
+        <Clock className="w-4 h-4 text-red-600" />
         <span>Calcul du compte à rebours...</span>
       </div>
     );
@@ -64,7 +64,7 @@ export function MaintenanceCountdown({
 
   if (!timeLeft) {
     return (
-      <div className="flex items-center justify-center gap-2 text-emerald-700 font-black text-sm">
+      <div className="flex items-center justify-center gap-2 text-red-600 font-black text-sm">
         <Clock className="w-4 h-4" />
         <span>Réouverture imminente...</span>
       </div>
@@ -79,16 +79,16 @@ export function MaintenanceCountdown({
   ];
 
   return (
-    <div className="flex items-center gap-3 justify-center flex-wrap">
+    <div className="flex items-center gap-2.5 justify-center flex-wrap">
       {units.map((u) => (
         <div
           key={u.label}
-          className="flex flex-col items-center bg-white border border-[#2F7A1A]/20 rounded-2xl px-4 py-3 min-w-[64px] shadow-sm"
+          className="flex flex-col items-center bg-red-50/70 border border-red-200 rounded-2xl px-3.5 py-3 min-w-[64px] shadow-xs"
         >
-          <span className="text-2xl font-black text-[#1B4D0F] tabular-nums">
+          <span className="text-2xl font-black text-red-600 tabular-nums">
             {String(u.value).padStart(2, "0")}
           </span>
-          <span className="text-[10px] font-bold text-[#5B6B60] uppercase tracking-wider mt-0.5">
+          <span className="text-[10px] font-bold text-red-700/70 uppercase tracking-wider mt-0.5">
             {u.label}
           </span>
         </div>

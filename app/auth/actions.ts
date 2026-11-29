@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { saveUser, findUserByIdentifier } from "@/lib/auth/local-store";
 import { checkLoginRateLimit, checkRegisterRateLimit } from "@/lib/security/rate-limit";
+import { getMaintenanceSettings, isMaintenanceActive } from "@/lib/data/maintenance-store";
 import {
   registerSchema,
   loginSchema,
@@ -43,6 +44,15 @@ export async function signUpAction(
   prevState: ActionResponse | null,
   formData: FormData
 ): Promise<ActionResponse> {
+  try {
+    if (await isMaintenanceActive()) {
+      return {
+        error:
+          "Le site est actuellement en maintenance. Les inscriptions sont temporairement suspendues.",
+      };
+    }
+  } catch {}
+
   const rawData = {
     email: formData.get("email"),
     username: formData.get("username"),
@@ -582,6 +592,30 @@ export async function signInAction(
       });
       saveUser(matchedAccount);
 
+      // Vérification maintenance côté serveur (seuls admin et bypass passent)
+      try {
+        const maintenance = await getMaintenanceSettings();
+        const reopeningValid =
+          maintenance.reopeningAt &&
+          !Number.isNaN(new Date(maintenance.reopeningAt).getTime()) &&
+          new Date(maintenance.reopeningAt) <= new Date();
+        if (maintenance.isActive && !reopeningValid) {
+          const isAcctAdmin =
+            userSessionData.role === "admin" ||
+            userSessionData.email?.toLowerCase() === "adayiespoir60@gmail.com" ||
+            userSessionData.username?.toLowerCase() === "espoir";
+          const isAcctBypass = Boolean(
+            userSessionData.id && maintenance.bypassUserIds.includes(userSessionData.id)
+          );
+          if (!isAcctAdmin && !isAcctBypass) {
+            return {
+              error:
+                "Le site est actuellement en maintenance. Veuillez réessayer après la réouverture.",
+            };
+          }
+        }
+      } catch {}
+
       cookieStore.set("vita_session_user", JSON.stringify(userSessionData), AUTH_COOKIE_OPTIONS);
       cookieStore.set("vita_test_role", matchedAccount.role || "user", AUTH_COOKIE_OPTIONS);
       cookieStore.set("vita_test_user", liveFullName, AUTH_COOKIE_OPTIONS);
@@ -688,6 +722,31 @@ export async function signInAction(
         role: profile?.role || "user",
         isActivated,
       };
+
+      // Vérification maintenance côté serveur (seuls admin et bypass passent)
+      try {
+        const maintenance = await getMaintenanceSettings();
+        const reopeningValid =
+          maintenance.reopeningAt &&
+          !Number.isNaN(new Date(maintenance.reopeningAt).getTime()) &&
+          new Date(maintenance.reopeningAt) <= new Date();
+        if (maintenance.isActive && !reopeningValid) {
+          const isAcctAdmin =
+            userSessionData.role === "admin" ||
+            userSessionData.email?.toLowerCase() === "adayiespoir60@gmail.com" ||
+            userSessionData.username?.toLowerCase() === "espoir";
+          const isAcctBypass = Boolean(
+            userSessionData.id && maintenance.bypassUserIds.includes(userSessionData.id)
+          );
+          if (!isAcctAdmin && !isAcctBypass) {
+            await supabase.auth.signOut().catch(() => {});
+            return {
+              error:
+                "Le site est actuellement en maintenance. Veuillez réessayer après la réouverture.",
+            };
+          }
+        }
+      } catch {}
 
       cookieStore.set("vita_session_user", JSON.stringify(userSessionData), AUTH_COOKIE_OPTIONS);
       cookieStore.set("vita_test_role", profile?.role || "user", AUTH_COOKIE_OPTIONS);

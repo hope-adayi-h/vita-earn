@@ -329,13 +329,12 @@ export async function middleware(request: NextRequest) {
 
   // =========================================================================
   // VÉRIFICATION MAINTENANCE (après détection du rôle, avant auth checks)
-  // /maintenance, les routes d'authentification (/auth/, /register, /admin/lock),
-  // les admins et les utilisateurs bypass passent toujours
+  // Seuls /maintenance, /admin/lock, les admins et les comptes exemptés passent.
+  // Toute autre route (y compris /auth/login, /auth/register, /register/...)
+  // redirige vers /maintenance quand la maintenance est active.
   // =========================================================================
   const isMaintenanceExemptRoute =
     path === "/maintenance" ||
-    path.startsWith("/auth/") ||
-    path.startsWith("/register") ||
     path === "/admin/lock";
 
   if (!isMaintenanceExemptRoute && !isAdminUser) {
