@@ -1,5 +1,54 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+// -------------------------------------------------------------------------
+// Helpers maintenance (inlinés ici pour éviter une importation server-only
+// qui n'est pas supportée dans les Edge / Node middleware Next.js)
+// -------------------------------------------------------------------------
+async function getMaintenanceState(request: NextRequest): Promise<{
+  isActive: boolean;
+  bypassUserIds: string[];
+}> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || url.includes("placeholder"))
+    return { isActive: false, bypassUserIds: [] };
+
+  try {
+    const supabase = createClient(url, key, { auth: { persistSession: false } });
+    const { data } = await supabase
+      .from("maintenance_settings")
+      .select("is_active,reopening_at,bypass_user_ids")
+      .eq("id", 1)
+      .single();
+
+    if (!data || !data.is_active) return { isActive: false, bypassUserIds: [] };
+
+    // Auto-reopen si la date est dépassée
+    if (data.reopening_at) {
+      const reopeningDate = new Date(data.reopening_at);
+      if (reopeningDate <= new Date()) {
+        // Désactiver silencieusement (best-effort)
+        supabase
+          .from("maintenance_settings")
+          .update({ is_active: false })
+          .eq("id", 1)
+          .then(() => {});
+        return { isActive: false, bypassUserIds: [] };
+      }
+    }
+
+    return {
+      isActive: true,
+      bypassUserIds: Array.isArray(data.bypass_user_ids)
+        ? data.bypass_user_ids
+        : [],
+    };
+  } catch {
+    return { isActive: false, bypassUserIds: [] };
+  }
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
@@ -11,6 +60,7 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // 1. Routes publiques exemptées (API, ressources statiques)
+  // /api/webhooks/saspay est TOUJOURS passé directement (jamais bloqué par la maintenance)
   if (
     path.startsWith("/api/") ||
     path.startsWith("/_next/") ||
@@ -274,6 +324,38 @@ export async function middleware(request: NextRequest) {
     isAdminUser ||
     Boolean(sessionUserObj?.isActivated) ||
     Boolean(isAccountActivated);
+
+  // =========================================================================
+  // VÉRIFICATION MAINTENANCE (après détection du rôle, avant auth checks)
+  // /maintenance est toujours accessible (pour afficher la page)
+  // Les admins et les utilisateurs bypass passent toujours
+  // =========================================================================
+  if (path !== "/maintenance") {
+    // On vérifie la maintenance seulement si ce n'est pas la page maintenance elle-même
+    const isMaintenancePage = false; // jamais ici, car path !== "/maintenance"
+    void isMaintenancePage; // suppress unused warning
+
+    // Récupérer l'userId courant (si connecté)
+    const currentUserId = sessionUserObj?.id as string | undefined;
+
+    // On fait la vérification uniquement pour les pages non-admin et non-API
+    // (les admins sont déjà identifiés via isAdminUser)
+    if (!isAdminUser) {
+      // Appel async léger (lecture Supabase maintenue en RAM par la DB)
+      const maintenance = await getMaintenanceState(request);
+
+      if (maintenance.isActive) {
+        // L'utilisateur est-il dans la liste de bypass ?
+        const isBypassed =
+          currentUserId && maintenance.bypassUserIds.includes(currentUserId);
+
+        if (!isBypassed) {
+          // Bloquer l'accès et rediriger vers /maintenance
+          return NextResponse.redirect(new URL("/maintenance", request.url));
+        }
+      }
+    }
+  }
 
   // RÈGLE P0 : Sas de déverrouillage Administrateur obligatoire (Face ID / Code Secret)
   // Le sas /admin/lock reste accessible pour la saisie du code secret maître
