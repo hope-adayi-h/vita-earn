@@ -6,6 +6,8 @@ import { getMaintenanceSettings } from "@/lib/data/maintenance-store";
 import { MaintenanceClient } from "./MaintenanceClient";
 import { WrenchIcon } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Maintenance — Vita Earn Admin",
 };
@@ -13,10 +15,10 @@ export const metadata: Metadata = {
 export default async function MaintenancePage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams?: { saved?: string; error?: string };
 }) {
   // Vérification admin côté serveur
-  const cookieStore = await cookies();
+  const cookieStore = cookies();
   const adminUnlocked = cookieStore.get("vita_admin_unlocked")?.value;
   const testRole = cookieStore.get("vita_test_role")?.value;
   const testUser = cookieStore.get("vita_test_user")?.value;
@@ -41,8 +43,8 @@ export default async function MaintenancePage({
   if (!isAdmin) redirect("/admin/lock");
 
   const settings = await getMaintenanceSettings();
-  const params = await searchParams;
-  const saved = params?.saved === "1";
+  const saved = searchParams?.saved === "1";
+  const errorMessage = searchParams?.error || undefined;
 
   return (
     <div className="space-y-6">
@@ -77,6 +79,7 @@ export default async function MaintenancePage({
         message={settings.message}
         bypassUserIds={settings.bypassUserIds}
         saved={saved}
+        errorMessage={errorMessage}
       />
     </div>
   );

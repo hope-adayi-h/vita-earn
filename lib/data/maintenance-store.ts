@@ -89,8 +89,7 @@ export async function setMaintenanceSettings(input: {
 
   const { error } = await supabase
     .from("maintenance_settings")
-    .update(patch)
-    .eq("id", 1);
+    .upsert({ id: 1, ...patch }, { onConflict: "id" });
 
   if (error) throw new Error(error.message);
 }
@@ -105,8 +104,7 @@ export async function addMaintenanceBypass(userId: string): Promise<void> {
 
   const { error } = await supabase
     .from("maintenance_settings")
-    .update({ bypass_user_ids: ids })
-    .eq("id", 1);
+    .upsert({ id: 1, bypass_user_ids: ids }, { onConflict: "id" });
 
   if (error) throw new Error(error.message);
 }
@@ -119,8 +117,7 @@ export async function removeMaintenanceBypass(userId: string): Promise<void> {
 
   const { error } = await supabase
     .from("maintenance_settings")
-    .update({ bypass_user_ids: ids })
-    .eq("id", 1);
+    .upsert({ id: 1, bypass_user_ids: ids }, { onConflict: "id" });
 
   if (error) throw new Error(error.message);
 }

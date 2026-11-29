@@ -24,6 +24,7 @@ interface MaintenanceClientProps {
   message: string;
   bypassUserIds: string[];
   saved?: boolean;
+  errorMessage?: string;
 }
 
 export function MaintenanceClient({
@@ -33,6 +34,7 @@ export function MaintenanceClient({
   message,
   bypassUserIds,
   saved = false,
+  errorMessage,
 }: MaintenanceClientProps) {
   const [pending, startTransition] = useTransition();
   const [bypassInput, setBypassInput] = useState("");
@@ -41,12 +43,21 @@ export function MaintenanceClient({
   const toLocalDatetime = (iso: string | null) => {
     if (!iso) return "";
     const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
     const pad = (n: number) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
   return (
     <div className="space-y-6">
+      {/* Alerte d'erreur */}
+      {errorMessage && (
+        <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-800 text-sm font-semibold">
+          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
       {/* Alerte de succès */}
       {saved && (
         <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-sm font-semibold">
