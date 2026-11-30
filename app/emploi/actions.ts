@@ -152,8 +152,8 @@ export async function saveMyEmploiPostAction(input: {
       success: true,
       isUpdate,
       message: isUpdate
-        ? "Votre profil professionnel a été mis à jour avec succès !"
-        : "Votre profil professionnel a été publié avec succès !",
+        ? "Votre profil professionnel a été mis à jour et soumis à l'administrateur pour validation."
+        : "Votre profil professionnel a été envoyé et est en attente de validation par l'administrateur.",
       post,
     };
   } catch (err: unknown) {

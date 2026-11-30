@@ -51,7 +51,15 @@ export default async function EmploiPage() {
     }
   }
 
-  const posts = await postsPromise;
+  const allPosts = await postsPromise;
+  // Seuls les profils approuvés sont visibles publiquement (+ le propre profil de l'utilisateur connecté pour voir son statut)
+  const visiblePosts = allPosts.filter(
+    (p) =>
+      p.status === "approved" ||
+      !p.status ||
+      (currentUserId && p.userId === currentUserId)
+  );
+  const approvedCount = allPosts.filter((p) => p.status === "approved" || !p.status).length;
 
   return (
     <div className="min-h-screen bg-[#F4F7F0] py-6 sm:py-10 px-4">
@@ -65,7 +73,7 @@ export default async function EmploiPage() {
             <span>Retour à l&apos;accueil</span>
           </Link>
           <span className="text-[11px] font-bold text-[#1B4D0F] bg-[#7ED321]/25 px-3 py-1 rounded-full">
-            {posts.length} profil(s) publié(s)
+            {approvedCount} profil(s) publié(s)
           </span>
         </div>
 
@@ -89,7 +97,7 @@ export default async function EmploiPage() {
             </p>
           </div>
 
-          <EmploiClient initialPosts={posts} currentUserId={currentUserId} />
+          <EmploiClient initialPosts={visiblePosts} currentUserId={currentUserId} />
         </div>
       </div>
     </div>

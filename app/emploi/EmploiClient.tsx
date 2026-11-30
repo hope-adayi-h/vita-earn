@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Search,
   Loader2,
+  Clock,
 } from "lucide-react";
 import { compressImageFileToDataUrl } from "@/lib/utils/image-resize";
 import { saveMyEmploiPostAction } from "./actions";
@@ -117,7 +118,8 @@ export function EmploiClient({ initialPosts, currentUserId }: EmploiClientProps)
     });
   };
 
-  const filteredPosts = posts.filter((p) => {
+  const publicPosts = posts.filter((p) => p.status === "approved" || !p.status);
+  const filteredPosts = publicPosts.filter((p) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -128,8 +130,48 @@ export function EmploiClient({ initialPosts, currentUserId }: EmploiClientProps)
     );
   });
 
+  const myStatus = myExistingPost?.status || (myExistingPost ? "approved" : null);
+
   return (
     <div className="space-y-5">
+      {/* Statut personnel de l'emploi soumis par l'utilisateur */}
+      {myExistingPost && (
+        <div
+          className={`p-4 rounded-2xl border flex items-start gap-3 text-xs ${
+            myStatus === "pending"
+              ? "bg-amber-50 border-amber-200 text-amber-900"
+              : myStatus === "rejected"
+              ? "bg-red-50 border-red-200 text-red-900"
+              : "bg-emerald-50 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          {myStatus === "pending" ? (
+            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          ) : myStatus === "rejected" ? (
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-0.5">
+            <p className="font-black">
+              {myStatus === "pending"
+                ? "Publication en attente de validation"
+                : myStatus === "rejected"
+                ? "Publication refusée par l'administrateur"
+                : "Votre demande est approuvée et publiée"}
+            </p>
+            <p className="opacity-90 leading-relaxed">
+              {myStatus === "pending"
+                ? `Votre profil (${myExistingPost.profession}) a bien été envoyé à l'administrateur. Il apparaîtra à tous les membres dès validation.`
+                : myStatus === "rejected"
+                ? myExistingPost.adminNote ||
+                  "Vous pouvez modifier vos informations ci-dessous et soumettre à nouveau."
+                : `Votre profil (${myExistingPost.profession}) est visible par tous les utilisateurs sur l'espace Emploi.`}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Barre d'action : Publier ou Modifier + Recherche */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
@@ -342,7 +384,7 @@ export function EmploiClient({ initialPosts, currentUserId }: EmploiClientProps)
               </>
             ) : (
               <span>
-                {myExistingPost ? "Mettre à jour mon emploi" : "Publier immédiatement"}
+                {myExistingPost ? "Mettre à jour et soumettre" : "Soumettre pour validation"}
               </span>
             )}
           </button>

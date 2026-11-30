@@ -3,6 +3,8 @@ import path from "path";
 import os from "os";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+export type EmploiPostStatus = "pending" | "approved" | "rejected";
+
 export interface StoredEmploiPost {
   id: string;
   userId?: string;
@@ -14,6 +16,8 @@ export interface StoredEmploiPost {
   description: string;
   serviceUrl?: string;
   photoUrl?: string;
+  status?: EmploiPostStatus;
+  adminNote?: string;
   createdAt: string;
   updatedAt?: string;
 }
@@ -113,7 +117,7 @@ export async function fetchAndSyncEmploiPosts(): Promise<StoredEmploiPost[]> {
 
 export async function upsertEmploiPostForUser(
   userId: string,
-  input: Omit<StoredEmploiPost, "id" | "userId" | "createdAt" | "updatedAt">
+  input: Omit<StoredEmploiPost, "id" | "userId" | "createdAt" | "updatedAt" | "status" | "adminNote">
 ): Promise<{ post: StoredEmploiPost; allPosts: StoredEmploiPost[]; isUpdate: boolean }> {
   const current = await fetchAndSyncEmploiPosts();
   const now = new Date().toISOString();
@@ -124,6 +128,8 @@ export async function upsertEmploiPostForUser(
       ...current[existingIndex],
       ...input,
       userId,
+      status: "pending",
+      adminNote: undefined,
       updatedAt: now,
     };
     const updated = [...current];
@@ -137,6 +143,7 @@ export async function upsertEmploiPostForUser(
     ...input,
     userId,
     id: `emp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    status: "pending",
     createdAt: now,
     updatedAt: now,
   };
@@ -145,6 +152,28 @@ export async function upsertEmploiPostForUser(
   writeEmploiToFile(updated);
   await syncEmploiToSupabase(updated);
   return { post, allPosts: updated, isUpdate: false };
+}
+
+export async function moderateEmploiPost(
+  id: string,
+  status: "approved" | "rejected",
+  adminNote?: string
+): Promise<StoredEmploiPost[]> {
+  const current = await fetchAndSyncEmploiPosts();
+  const now = new Date().toISOString();
+  const updated = current.map((p) =>
+    p.id === id
+      ? {
+          ...p,
+          status,
+          adminNote: adminNote?.trim() || undefined,
+          updatedAt: now,
+        }
+      : p
+  );
+  writeEmploiToFile(updated);
+  await syncEmploiToSupabase(updated);
+  return updated;
 }
 
 export async function deleteEmploiPost(id: string): Promise<StoredEmploiPost[]> {
