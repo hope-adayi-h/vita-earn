@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { formatDateLome } from "@/lib/utils/format-date";
 import {
   Briefcase,
   MapPin,
@@ -192,7 +193,7 @@ export function AdminEmploiClient({ initialPosts }: AdminEmploiClientProps) {
                           </span>
                         )}
                         <span>
-                          Publié le {new Date(post.createdAt).toLocaleDateString("fr-FR")}
+                          Publié le {formatDateLome(post.createdAt)}
                         </span>
                       </div>
 

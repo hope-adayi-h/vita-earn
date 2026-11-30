@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { formatDateLome } from "@/lib/utils/format-date";
 import {
   Users,
   Search,
@@ -653,7 +654,7 @@ export function UtilisateursClient({
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                         <span>
-                          {new Date(u.createdAt).toLocaleDateString("fr-FR", {
+                          {formatDateLome(u.createdAt, {
                             day: "2-digit",
                             month: "short",
                             year: "numeric",
@@ -904,7 +905,7 @@ export function UtilisateursClient({
                 <div>
                   <span className="text-slate-500 block text-xs">Date d&apos;inscription :</span>
                   <span className="font-bold text-slate-900">
-                    {new Date(selectedUser.createdAt).toLocaleDateString("fr-FR", {
+                    {formatDateLome(selectedUser.createdAt, {
                       day: "2-digit",
                       month: "long",
                       year: "numeric",

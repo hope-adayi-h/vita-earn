@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { formatFCFA } from "@/lib/utils";
+import { formatDateLome } from "@/lib/utils/format-date";
 import { reviewWithdrawalAction } from "../actions";
 import { OperatorLogo } from "@/components/OperatorLogo";
 import {
@@ -280,7 +281,7 @@ export function RetraitsClient({ initialWithdrawals }: RetraitsClientProps) {
                         Retrait {w.paymentMethod}
                       </h4>
                       <span className="text-[11px] text-gray-500 font-medium">
-                        Soumis le {new Date(w.createdAt).toLocaleDateString("fr-FR", {
+                        Soumis le {formatDateLome(w.createdAt, {
                           day: "numeric",
                           month: "short",
                           year: "numeric",

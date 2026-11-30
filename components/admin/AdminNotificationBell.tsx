@@ -23,6 +23,7 @@ import type {
   AdminNotificationType,
 } from "@/lib/data/admin-notifications-types";
 import { getAdminNotificationsAction } from "@/app/admin/actions";
+import { formatDateTimeLome } from "@/lib/utils/format-date";
 
 interface AdminNotificationBellProps {
   initialSummary?: AdminNotificationSummary;
@@ -43,7 +44,12 @@ export function AdminNotificationBell({ initialSummary }: AdminNotificationBellP
   );
 
   const [isOpen, setIsOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [filter, setFilter] = useState<"all" | AdminNotificationType>("all");
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [, startTransition] = useTransition();
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -100,6 +106,9 @@ export function AdminNotificationBell({ initialSummary }: AdminNotificationBellP
   });
 
   const formatRelativeTime = (dateStr: string) => {
+    if (!mounted) {
+      return formatDateTimeLome(dateStr);
+    }
     try {
       const diffMs = Date.now() - new Date(dateStr).getTime();
       const minutes = Math.floor(diffMs / 60000);
@@ -107,12 +116,7 @@ export function AdminNotificationBell({ initialSummary }: AdminNotificationBellP
       if (minutes < 60) return `Il y a ${minutes} min`;
       const hours = Math.floor(minutes / 60);
       if (hours < 24) return `Il y a ${hours} h`;
-      return new Date(dateStr).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      return formatDateTimeLome(dateStr);
     } catch {
       return "Récemment";
     }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatFCFA } from "@/lib/utils";
+import { formatDateLome } from "@/lib/utils/format-date";
 import { getSupportSettingsAction } from "@/lib/actions/support";
 import { AdminSupportSettingsCard } from "@/components/admin/AdminSupportSettingsCard";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
@@ -1130,7 +1131,7 @@ export default async function AdminDashboardPage() {
                       {act.title}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      {act.subtitle} • {new Date(act.date).toLocaleDateString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                      {act.subtitle} • {formatDateLome(act.date, { hour: "2-digit", minute: "2-digit" })}
                     </div>
                   </div>
                 </div>

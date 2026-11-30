@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { formatFCFA } from "@/lib/utils";
+import { formatDateLome } from "@/lib/utils/format-date";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
 import type { StoredDeposit } from "@/lib/data/deposits-store";
 import {
@@ -134,7 +135,7 @@ export function DepotsClient({ initialDeposits, userEmail, isSuperAdmin }: Depot
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return dateStr;
-      return d.toLocaleDateString("fr-FR", {
+      return formatDateLome(d, {
         day: "2-digit",
         month: "short",
         year: "numeric",

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { reviewSellerKycAction } from "./actions";
+import { formatDateLome } from "@/lib/utils/format-date";
 import type { StoredKycRequest } from "@/lib/data/kyc-store";
 
 interface AdminKycClientProps {
@@ -158,7 +159,7 @@ export function AdminKycClient({ initialItems }: AdminKycClientProps) {
                       <Phone className="w-3.5 h-3.5 text-[#0084FF]" />
                       {req.phone}
                     </span>
-                    <span>Soumis le {new Date(req.createdAt).toLocaleDateString("fr-FR")}</span>
+                    <span>Soumis le {formatDateLome(req.createdAt)}</span>
                   </div>
                 </div>
 

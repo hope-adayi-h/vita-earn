@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatDateLome } from "@/lib/utils/format-date";
 import {
   ShieldAlert,
   ArrowLeft,
@@ -120,7 +121,7 @@ export function JournalClient({ logs }: JournalClientProps) {
                 </div>
 
                 <div className="text-right text-[11px] text-gray-400 shrink-0 self-end sm:self-center">
-                  {new Date(log.createdAt).toLocaleString("fr-FR", {
+                  {formatDateLome(log.createdAt, {
                     day: "2-digit",
                     month: "short",
                     year: "numeric",

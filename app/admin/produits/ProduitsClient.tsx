@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { formatFCFA } from "@/lib/utils";
+import { formatDateLome } from "@/lib/utils/format-date";
 import type {
   StoredProduct,
   MarketplaceSettings,
@@ -263,7 +264,7 @@ export function ProduitsClient({
               </h2>
             </div>
             <span className="text-[11px] text-gray-400">
-              Modifié le {new Date(settings.updatedAt).toLocaleDateString("fr-FR")}
+              Modifié le {formatDateLome(settings.updatedAt)}
             </span>
           </div>
 
@@ -745,7 +746,7 @@ export function ProduitsClient({
                         : "Physique"}
                     </span>
                     <span className="text-[10px] text-gray-400">
-                      {new Date(p.createdAt).toLocaleDateString("fr-FR", {
+                      {formatDateLome(p.createdAt, {
                         day: "2-digit",
                         month: "short",
                         year: "numeric",

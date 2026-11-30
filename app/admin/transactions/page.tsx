@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdminUnlocked, checkAdminSession } from "@/lib/security/admin-lock";
 import { formatFCFA } from "@/lib/utils";
+import { formatDateLome, formatTimeLome } from "@/lib/utils/format-date";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
 import {
   ArrowLeft,
@@ -160,11 +161,8 @@ export default async function AdminTransactionsPage({ searchParams }: PageProps)
                       <strong className="text-vita-text">
                         {profileMap.get(c.buyer_id) || "Filleul"}
                       </strong>{" "}
-                      • {new Date(c.created_at).toLocaleDateString("fr-FR")} à{" "}
-                      {new Date(c.created_at).toLocaleTimeString("fr-FR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      • {formatDateLome(c.created_at)} à{" "}
+                      {formatTimeLome(c.created_at)}
                     </p>
                   </div>
 
@@ -204,7 +202,7 @@ export default async function AdminTransactionsPage({ searchParams }: PageProps)
                   <div>
                     <span className="font-semibold text-vita-text block">{l.description}</span>
                     <span className="text-[10px] text-vita-muted font-mono">
-                      Type: {l.entry_type} • Date: {new Date(l.created_at).toLocaleDateString("fr-FR")}
+                      Type: {l.entry_type} • Date: {formatDateLome(l.created_at)}
                     </span>
                   </div>
                   <span
