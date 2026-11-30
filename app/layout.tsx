@@ -15,10 +15,61 @@ const inter = Inter({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vita-earn.netlify.app";
+const GOOGLE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+
 export const metadata: Metadata = {
-  title: "Vita Earn — Marketplace & Portefeuille Mobile Money (Afrique de l'Ouest)",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Vita Earn — Marketplace, Formations & Portefeuille Mobile Money",
+    template: "%s | Vita Earn",
+  },
   description:
-    "Place de marché moderne pour produits physiques et digitaux, portefeuille et retraits Mobile Money (T-Money, Flooz) pour le Togo et l'Afrique de l'Ouest.",
+    "Vita Earn est la plateforme de référence en Afrique de l'Ouest : place de marché (produits physiques, services et ressources digitales), formations, emploi et retraits Mobile Money (T-Money, Flooz, MTN, Orange).",
+  keywords: [
+    "Vita Earn",
+    "VitaEarn",
+    "vita earn togo",
+    "marketplace Togo",
+    "acheter et vendre en ligne Afrique de l'Ouest",
+    "Mobile Money",
+    "T-Money",
+    "Flooz",
+    "formations en ligne Togo",
+    "offres d'emploi Togo",
+  ],
+  applicationName: "Vita Earn",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    url: SITE_URL,
+    siteName: "Vita Earn",
+    title: "Vita Earn — Marketplace, Formations & Portefeuille Mobile Money",
+    description:
+      "Achetez, vendez, formez-vous et gérez vos gains Mobile Money en toute confiance sur Vita Earn.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Vita Earn — Marketplace, Formations & Portefeuille Mobile Money",
+    description:
+      "Achetez, vendez, formez-vous et gérez vos gains Mobile Money en toute confiance sur Vita Earn.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  ...(GOOGLE_VERIFICATION
+    ? { verification: { google: GOOGLE_VERIFICATION } }
+    : {}),
 };
 
 export default async function RootLayout({
@@ -145,9 +196,36 @@ export default async function RootLayout({
 
   const userCurrencyRate = await getCurrentUserCurrencyRate();
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        name: "Vita Earn",
+        alternateName: ["VitaEarn", "Vita Earn Togo"],
+        url: SITE_URL,
+        inLanguage: "fr",
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${SITE_URL}/marche?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "Organization",
+        name: "Vita Earn",
+        url: SITE_URL,
+      },
+    ],
+  };
+
   return (
     <html lang="fr" className={inter.variable}>
       <body className="min-h-screen flex flex-col bg-vita-surface text-vita-text antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <AppProvider>
           <CurrencyProvider initialRateInfo={userCurrencyRate}>
             <Navbar user={currentUser} canAccessSecretAdmin={canAccessSecretAdmin} />
