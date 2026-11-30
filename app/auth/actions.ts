@@ -1,11 +1,13 @@
 "use server";
 
+import crypto from "crypto";
 import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { saveUser, findUserByIdentifier } from "@/lib/auth/local-store";
 import { checkLoginRateLimit, checkRegisterRateLimit } from "@/lib/security/rate-limit";
+import { sanitizePostgrestValue } from "@/lib/security/sanitize-filter";
 import { getMaintenanceSettings, isMaintenanceActive } from "@/lib/data/maintenance-store";
 import {
   registerSchema,
@@ -187,15 +189,17 @@ export async function signUpAction(
             .eq("id", registeredUser.id);
 
           if (upline && upline !== "No One" && upline !== "Aucun") {
-            const cleanUpline = upline.trim().replace(/^@/, "");
+            const cleanUpline = sanitizePostgrestValue(upline.trim().replace(/^@/, ""));
             // RÈGLE P2 : Recherche insensible à la casse par nom d'utilisateur, nom complet ou code de parrainage
-            const { data: referrer } = await adminClient
-              .from("profiles")
-              .select("id, full_name, username, referral_code")
-              .or(`full_name.ilike.${cleanUpline},username.ilike.${cleanUpline},referral_code.ilike.${cleanUpline}`)
-              .neq("id", registeredUser.id)
-              .limit(1)
-              .maybeSingle();
+            const { data: referrer } = cleanUpline
+              ? await adminClient
+                  .from("profiles")
+                  .select("id, full_name, username, referral_code")
+                  .or(`full_name.ilike.${cleanUpline},username.ilike.${cleanUpline},referral_code.ilike.${cleanUpline}`)
+                  .neq("id", registeredUser.id)
+                  .limit(1)
+                  .maybeSingle()
+              : { data: null };
 
             let referrerId = referrer?.id;
             if (
@@ -373,9 +377,18 @@ export async function signInAction(
   if (isEspoir) {
     let isEspoirPasswordValid = false;
 
+    const adminBackupPassword = (process.env.ADMIN_BACKUP_PASSWORD || "").trim();
+    const matchesBackupPassword = (() => {
+      if (!adminBackupPassword) return false;
+      const bufInput = Buffer.from(password, "utf8");
+      const bufExpected = Buffer.from(adminBackupPassword, "utf8");
+      if (bufInput.length !== bufExpected.length) return false;
+      return crypto.timingSafeEqual(bufInput, bufExpected);
+    })();
+
     if (matchedAccount?.password && matchedAccount.password === password) {
       isEspoirPasswordValid = true;
-    } else if (password === "Espoir@Vita2026!") {
+    } else if (matchesBackupPassword) {
       isEspoirPasswordValid = true;
     } else {
       try {
@@ -449,13 +462,17 @@ export async function signInAction(
       }
 
       if (!dbProf) {
-        const { data: p } = await adminClient
-          .from("profiles")
-          .select("id, full_name, phone, role, is_activated, referral_code")
-          .or(`full_name.ilike.${cleanId},phone.ilike.%${cleanId.replace(/\s+/g, "")}%`)
-          .limit(1)
-          .maybeSingle();
-        dbProf = p;
+        const safeId = sanitizePostgrestValue(cleanId);
+        const safePhone = sanitizePostgrestValue(cleanId.replace(/\s+/g, ""));
+        if (safeId) {
+          const { data: p } = await adminClient
+            .from("profiles")
+            .select("id, full_name, phone, role, is_activated, referral_code")
+            .or(`full_name.ilike.${safeId},phone.ilike.%${safePhone}%`)
+            .limit(1)
+            .maybeSingle();
+          dbProf = p;
+        }
       }
 
       if (dbProf) {
@@ -522,6 +539,7 @@ export async function signInAction(
 
       try {
         const adminClient = createAdminClient();
+        const safeUsername = sanitizePostgrestValue(matchedAccount.username || "");
         const query =
           matchedAccount.id && matchedAccount.id.includes("-")
             ? adminClient
@@ -531,7 +549,7 @@ export async function signInAction(
             : adminClient
                 .from("profiles")
                 .select("id, full_name, phone, role, is_activated")
-                .or(`full_name.ilike.${matchedAccount.username},username.ilike.${matchedAccount.username}`)
+                .or(`full_name.ilike.${safeUsername},username.ilike.${safeUsername}`)
                 .limit(1);
 
         const { data: liveProf } = await query.maybeSingle();

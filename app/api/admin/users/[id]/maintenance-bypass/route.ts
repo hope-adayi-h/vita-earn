@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
+import { verifyAdminOrigin } from "@/lib/security/csrf";
 import {
   addMaintenanceBypass,
   removeMaintenanceBypass,
@@ -17,6 +18,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!verifyAdminOrigin(request)) {
+    return NextResponse.json({ error: "Origine non autorisée" }, { status: 403 });
+  }
   const isAdmin = await requireAdmin();
   if (!isAdmin) {
     return NextResponse.json({ error: "Non autorisé" }, { status: 403 });

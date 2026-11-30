@@ -17,6 +17,7 @@ import {
   checkAdminSession,
   getServerVerifiedAdminIdentity,
 } from "@/lib/security/admin-lock";
+import { sanitizePostgrestValue } from "@/lib/security/sanitize-filter";
 import {
   getAllUsers,
   saveUser,
@@ -556,11 +557,14 @@ export async function manageAdminRoleAction(params: {
     // 1. Mise à jour dans Supabase si configuré
     try {
       const adminClient = createAdminClient();
-      const { data: targetProfile } = await adminClient
-        .from("profiles")
-        .select("id, full_name, username")
-        .or(`id.eq.${targetId},full_name.eq.${targetId},username.eq.${targetId}`)
-        .maybeSingle();
+      const safeTargetId = sanitizePostgrestValue(targetId);
+      const { data: targetProfile } = safeTargetId
+        ? await adminClient
+            .from("profiles")
+            .select("id, full_name, username")
+            .or(`id.eq.${safeTargetId},full_name.eq.${safeTargetId},username.eq.${safeTargetId}`)
+            .maybeSingle()
+        : { data: null };
 
       if (targetProfile?.id) {
         await adminClient
@@ -1207,11 +1211,14 @@ export async function changeUserUplineAction(params: {
 
     try {
       const adminClient = createAdminClient();
-      const { data: refProfile } = await adminClient
-        .from("profiles")
-        .select("id, full_name, username, referral_code")
-        .or(`username.ilike.${targetUpline},full_name.ilike.%${targetUpline}%,referral_code.eq.${targetUpline.toUpperCase()}`)
-        .maybeSingle();
+      const safeTargetUpline = sanitizePostgrestValue(targetUpline);
+      const { data: refProfile } = safeTargetUpline
+        ? await adminClient
+            .from("profiles")
+            .select("id, full_name, username, referral_code")
+            .or(`username.ilike.${safeTargetUpline},full_name.ilike.%${safeTargetUpline}%,referral_code.eq.${safeTargetUpline.toUpperCase()}`)
+            .maybeSingle()
+        : { data: null };
 
       if (refProfile) {
         foundUplineName = refProfile.full_name || refProfile.username || foundUplineName;

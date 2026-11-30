@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
+import { verifyAdminOrigin } from "@/lib/security/csrf";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { updateUserCountry } from "@/lib/auth/local-store";
 import { getCountryByCode, resolveUserCountry } from "@/lib/countries";
@@ -15,6 +16,12 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    if (!verifyAdminOrigin(req)) {
+      return NextResponse.json(
+        { error: "Origine de requête non autorisée." },
+        { status: 403 }
+      );
+    }
     const { isAdmin, userEmail, userId: adminId } = await checkAdminSession();
     const unlocked = await isAdminUnlocked();
     if (!isAdmin || !unlocked) {
