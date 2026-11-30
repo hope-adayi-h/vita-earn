@@ -41,6 +41,8 @@ import {
   Users,
   Trash2,
   Infinity as InfinityIcon,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 interface ProduitsClientProps {
@@ -75,6 +77,8 @@ export function ProduitsClient({
   const [grantPaidAmount, setGrantPaidAmount] = useState<number>(initialSettings.extraProductPrice || 1000);
   const [grantUnlimited, setGrantUnlimited] = useState<boolean>(false);
   const [deletingSellerKey, setDeletingSellerKey] = useState<string | null>(null);
+  const [quotaSearchQuery, setQuotaSearchQuery] = useState("");
+  const [isQuotaExpanded, setIsQuotaExpanded] = useState(false);
 
   // Large image preview modal
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -408,30 +412,76 @@ export function ProduitsClient({
       </div>
 
       {/* Section Vendeurs ayant atteint leur quota & Autorisations */}
-      <div className="bg-white dark:bg-[#131E17] rounded-3xl border border-gray-200 dark:border-[#1E2E24] p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100 dark:border-[#1E2E24]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-black text-gray-900 dark:text-white">
-                Vendeurs au Quota &amp; Autorisations ({quotaSellers.length})
-              </h2>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Dès qu&apos;un vendeur atteint son quota ({settings.freeProductsLimit} article(s)), il apparaît ici pour validation après paiement WhatsApp.
-              </p>
-            </div>
-          </div>
-        </div>
+      {(() => {
+        const cleanQuotaQuery = quotaSearchQuery.trim().toLowerCase();
+        const filteredQuotaSellers = cleanQuotaQuery
+          ? quotaSellers.filter(
+              (s) =>
+                s.sellerUsername.toLowerCase().includes(cleanQuotaQuery) ||
+                s.sellerId.toLowerCase().includes(cleanQuotaQuery) ||
+                (s.sellerPhone || "").toLowerCase().includes(cleanQuotaQuery)
+            )
+          : quotaSellers;
+        const QUOTA_PREVIEW_LIMIT = 2;
+        const hasMoreQuotaSellers = !cleanQuotaQuery && filteredQuotaSellers.length > QUOTA_PREVIEW_LIMIT;
+        const visibleQuotaSellers =
+          cleanQuotaQuery || isQuotaExpanded
+            ? filteredQuotaSellers
+            : filteredQuotaSellers.slice(0, QUOTA_PREVIEW_LIMIT);
 
-        {quotaSellers.length === 0 ? (
-          <p className="text-xs text-gray-500 py-4 text-center">
-            Aucun vendeur n&apos;a encore atteint la limite de publication.
-          </p>
-        ) : (
-          <div className="divide-y divide-gray-100 dark:divide-[#1E2E24]">
-            {quotaSellers.map((seller) => {
+        return (
+          <div className="bg-white dark:bg-[#131E17] rounded-3xl border border-gray-200 dark:border-[#1E2E24] p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-[#1E2E24]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-black text-gray-900 dark:text-white">
+                    Vendeurs au Quota &amp; Autorisations ({quotaSellers.length})
+                  </h2>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Dès qu&apos;un vendeur atteint son quota ({settings.freeProductsLimit} article(s)), il apparaît ici pour validation après paiement WhatsApp.
+                  </p>
+                </div>
+              </div>
+
+              {quotaSellers.length > 0 && (
+                <div className="relative w-full sm:w-64 shrink-0">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    value={quotaSearchQuery}
+                    onChange={(e) => setQuotaSearchQuery(e.target.value)}
+                    placeholder="Rechercher un vendeur ou tél..."
+                    className="w-full min-h-[38px] pl-9 pr-8 rounded-xl border border-gray-200 dark:border-[#1E2E24] bg-gray-50 dark:bg-[#0E1511] text-xs font-medium text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  />
+                  {quotaSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setQuotaSearchQuery("")}
+                      aria-label="Effacer la recherche vendeur"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {quotaSellers.length === 0 ? (
+              <p className="text-xs text-gray-500 py-4 text-center">
+                Aucun vendeur n&apos;a encore atteint la limite de publication.
+              </p>
+            ) : filteredQuotaSellers.length === 0 ? (
+              <p className="text-xs text-gray-500 py-4 text-center">
+                Aucun vendeur trouvé pour &laquo; {quotaSearchQuery} &raquo;.
+              </p>
+            ) : (
+              <>
+                <div className="divide-y divide-gray-100 dark:divide-[#1E2E24]">
+                  {visibleQuotaSellers.map((seller) => {
               const isValidatingThis = validatingSellerKey === seller.sellerKey;
               const isDeletingThis = deletingSellerKey === seller.sellerKey;
 
@@ -625,9 +675,36 @@ export function ProduitsClient({
                 </div>
               );
             })}
+                </div>
+
+                {hasMoreQuotaSellers && (
+                  <div className="pt-2 border-t border-gray-100 dark:border-[#1E2E24] flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setIsQuotaExpanded((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-50 hover:bg-gray-100 dark:bg-[#0E1511] dark:hover:bg-[#18241C] border border-gray-200 dark:border-[#1E2E24] text-xs font-bold text-gray-700 dark:text-gray-200 transition-colors cursor-pointer"
+                    >
+                      {isQuotaExpanded ? (
+                        <>
+                          <span>Réduire la liste</span>
+                          <ChevronUp className="w-4 h-4" />
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            Voir tout ({filteredQuotaSellers.length - QUOTA_PREVIEW_LIMIT} de plus)
+                          </span>
+                          <ChevronDown className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
-        )}
-      </div>
+        );
+      })()}
 
       {/* Barre de Recherche et Filtres */}
       <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
