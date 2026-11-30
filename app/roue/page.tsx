@@ -11,8 +11,11 @@ import {
   getDailySpinStatusAction,
   spinWheelAction,
 } from "@/lib/actions/wheel";
+import { useCurrency } from "@/context/CurrencyContext";
+import { formatConvertedNumber } from "@/lib/currency";
 
 export default function RouePage() {
+  const { rateInfo, formatMoney: formatFCFA } = useCurrency();
   const [segments, setSegments] = useState<WheelSegment[]>(DEFAULT_WHEEL_SEGMENTS);
   const [loading, setLoading] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -236,7 +239,7 @@ export default function RouePage() {
                             textShadow: "0 1px 2px rgba(0,0,0,0.45)",
                           }}
                         >
-                          XOF
+                          {rateInfo.currencySymbol}
                         </text>
                         <text
                           x={center}
@@ -250,7 +253,7 @@ export default function RouePage() {
                             textShadow: "0 1px 3px rgba(0,0,0,0.6)",
                           }}
                         >
-                          {seg.amount}
+                          {formatConvertedNumber(seg.amount, rateInfo)}
                         </text>
                       </g>
                     </g>
@@ -363,7 +366,7 @@ export default function RouePage() {
                 </button>
                 <p className="text-xs text-white/80 font-medium">
                   Vous avez déjà utilisé votre tour de bienvenue.
-                  {todayReward ? ` (Récompense : XOF ${todayReward})` : ""}
+                  {todayReward ? ` (Récompense : ${formatFCFA(todayReward)})` : ""}
                 </p>
               </div>
             )}

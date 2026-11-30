@@ -73,7 +73,7 @@ export function VendreClient({ initialData }: VendreClientProps) {
             className="touch-target px-6 py-3 rounded-2xl bg-vita-deep hover:bg-vita-medium text-white font-bold text-xs sm:text-sm transition-all shadow-md inline-flex items-center gap-2"
           >
             <Zap className="w-4 h-4 text-vita-bright" />
-            <span>Activer mon compte vendeur (4 500 FCFA)</span>
+            <span>Activer mon compte vendeur ({formatFCFA(4500)})</span>
           </Link>
         </div>
       </div>

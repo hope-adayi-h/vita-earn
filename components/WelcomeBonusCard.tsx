@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { Gift, CheckCircle, ArrowRight, Sparkles, AlertCircle } from "lucide-react";
 import { claimWelcomeBonusAction } from "@/lib/actions/tasks";
-import { formatFCFA } from "@/lib/utils";
+import { useCurrency } from "@/context/CurrencyContext";
+import { formatConvertedNumber } from "@/lib/currency";
 
 interface WelcomeBonusCardProps {
   level1Count: number;
@@ -18,6 +19,7 @@ export function WelcomeBonusCard({
   initialClaimed = false,
 }: WelcomeBonusCardProps) {
   const target = 20;
+  const { rateInfo, formatMoney: formatFCFA } = useCurrency();
   const isUnlocked = level1Count >= target;
   const progressPercent = Math.min(100, Math.round((level1Count / target) * 100));
 
@@ -79,10 +81,10 @@ export function WelcomeBonusCard({
       {/* Montant */}
       <div className="mt-2.5 flex items-baseline gap-1.5">
         <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-          XOF
+          {rateInfo.currencySymbol}
         </span>
         <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-          {welcomeBonusAmount.toLocaleString("fr-FR")}
+          {formatConvertedNumber(welcomeBonusAmount, rateInfo)}
         </span>
       </div>
 
@@ -121,17 +123,17 @@ export function WelcomeBonusCard({
               <span>
                 {isClaiming
                   ? "Transfert en cours..."
-                  : "Réclamer mon Bonus (900 FCFA)"}
+                  : `Réclamer mon Bonus (${formatFCFA(welcomeBonusAmount)})`}
               </span>
               <ArrowRight className="w-3.5 h-3.5 text-white" />
             </button>
             <p className="text-[9px] text-[#4B5563] text-center">
-              Cliquez pour transférer directement les 900 FCFA vers votre solde disponible.
+              Cliquez pour transférer directement les {formatFCFA(welcomeBonusAmount)} vers votre solde disponible.
             </p>
           </div>
         ) : (
           <p className="text-[9px] text-[#4B5563]">
-            Encore {Math.max(0, target - level1Count)} filleul(s) direct(s) pour transférer vos {welcomeBonusAmount} FCFA.
+            Encore {Math.max(0, target - level1Count)} filleul(s) direct(s) pour transférer vos {formatFCFA(welcomeBonusAmount)}.
           </p>
         )}
 

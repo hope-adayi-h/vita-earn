@@ -527,7 +527,7 @@ export function TachesClient({
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
                 <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <p className="font-medium leading-relaxed">
-                  Attention : vous ne disposez que d&apos;<strong>une seule chance</strong> aujourd&apos;hui. Chaque bonne réponse vous rapporte sa récompense en FCFA. Choisissez soigneusement !
+                  Attention : vous ne disposez que d&apos;<strong>une seule chance</strong> aujourd&apos;hui. Chaque bonne réponse vous rapporte sa récompense. Choisissez soigneusement !
                 </p>
               </div>
 

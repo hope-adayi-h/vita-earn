@@ -396,7 +396,7 @@ export default async function PortefeuillePage() {
           <div className="py-6 text-center text-xs text-vita-muted">
             <p>Vous n'avez soumis aucune demande de retrait pour le moment.</p>
             <p className="text-[11px] mt-1 text-vita-muted/80">
-              Dès 2 000 FCFA disponibles, cliquez sur &laquo; Demander un retrait &raquo;.
+              Dès {formatFCFA(2000)} disponibles, cliquez sur &laquo; Demander un retrait &raquo;.
             </p>
           </div>
         ) : (

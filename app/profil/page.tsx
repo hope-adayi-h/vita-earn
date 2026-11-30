@@ -12,6 +12,8 @@ import {
   LogOut,
 } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
+import { formatDisplayCurrency } from "@/lib/currency";
 
 export const dynamic = "force-dynamic";
 
@@ -157,6 +159,7 @@ export default async function ProfilPage() {
     }
   }
 
+  const userCurrencyRate = await getCurrentUserCurrencyRate();
   const isActivated = isEspoir
     ? true
     : Boolean(profile?.is_activated || isActivatedCookie || sessionUser?.isActivated);
@@ -278,7 +281,7 @@ export default async function ProfilPage() {
                 SOLDE
               </p>
               <p className="text-base sm:text-xl font-black text-[#14500C] truncate mt-0.5">
-                XOF {balance.toLocaleString("fr-FR")}
+                {formatDisplayCurrency(balance, userCurrencyRate)}
               </p>
             </div>
           </div>

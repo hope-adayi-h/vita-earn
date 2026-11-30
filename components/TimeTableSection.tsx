@@ -269,7 +269,7 @@ export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps)
             Palier Retrait
           </span>
           <span className="text-xs sm:text-sm font-black text-vita-deep bg-vita-surface px-2 py-0.5 rounded-md border border-vita-border inline-block">
-            4 500 FCFA
+            {formatFCFA(4500)}
           </span>
         </div>
       </div>
@@ -400,7 +400,7 @@ export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps)
                   {activeModalTask.title}
                 </h3>
                 <span className="text-xs text-emerald-700 font-bold">
-                  Gain : +{activeModalTask.rewardAmount} FCFA
+                  Gain : +{formatFCFA(activeModalTask.rewardAmount)}
                 </span>
               </div>
             </div>
@@ -458,7 +458,7 @@ export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps)
                     <span>Vérification en cours...</span>
                   ) : (
                     <>
-                      <span>Valider ma réponse (+15 FCFA)</span>
+                      <span>Valider ma réponse (+{formatFCFA(15)})</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </>
                   )}
@@ -489,7 +489,7 @@ export function TimeTableSection({ tasks: initialTasks }: TimeTableSectionProps)
                     <span>Validation en cours...</span>
                   ) : (
                     <>
-                      <span>Confirmer la complétion (+{activeModalTask.rewardAmount} FCFA)</span>
+                      <span>Confirmer la complétion (+{formatFCFA(activeModalTask.rewardAmount)})</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </>
                   )}

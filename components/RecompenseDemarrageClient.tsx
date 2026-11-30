@@ -123,7 +123,7 @@ export function RecompenseDemarrageClient({
         <div className="my-3 sm:my-4">
           <div className="flex items-baseline gap-2">
             <span className="text-3xl sm:text-4xl font-black tracking-tight text-white">
-              XOF {bonusAmount.toLocaleString("fr-FR")}
+              {formatFCFA(bonusAmount)}
             </span>
           </div>
         </div>
@@ -190,7 +190,7 @@ export function RecompenseDemarrageClient({
               className="w-full py-3.5 px-6 rounded-2xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-black text-sm tracking-wide shadow-lg hover:shadow-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 animate-pulse"
             >
               <Gift className="w-4 h-4" />
-              <span>{isClaiming ? "Attribution en cours..." : "RÉCLAMER LE BONUS (900 FCFA)"}</span>
+              <span>{isClaiming ? "Attribution en cours..." : `RÉCLAMER LE BONUS (${formatFCFA(bonusAmount)})`}</span>
             </button>
           ) : (
             <button
@@ -277,7 +277,7 @@ export function RecompenseDemarrageClient({
                     {/* Colonne 4 : REVENU */}
                     <div className="col-span-3 text-right">
                       <span className="font-black text-gray-900 dark:text-white">
-                        XOF {member.commissionEarned.toLocaleString("fr-FR")}
+                        {formatFCFA(member.commissionEarned)}
                       </span>
                     </div>
                   </div>

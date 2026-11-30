@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
+import { useCurrency } from "@/context/CurrencyContext";
 import type { ActivationData } from "./types";
 import {
   startSasPayActivationAction,
@@ -130,6 +131,7 @@ export function ActivationClient({
   const rawInitialPhone = walletNumber || initialData.user.phone || "";
   const displayPhone = stripCountryDialCode(rawInitialPhone) || "90 00 00 00";
   const currency = initialData.currency || "XOF";
+  const { formatMoney: formatFCFA } = useCurrency();
 
   const isChad = activeCountry.code === "TD" || !activeCountry.saspaySupported;
   const isCountrySuspended = Boolean(
@@ -433,7 +435,7 @@ export function ActivationClient({
               </div>
               <div className="flex justify-between items-center text-xs pt-2 border-t border-gray-200">
                 <span className="text-gray-500 font-medium">Montant :</span>
-                <span className="font-extrabold text-base text-[#0084FF]">4 500 FCFA</span>
+                <span className="font-extrabold text-base text-[#0084FF]">{formatFCFA(4500)}</span>
               </div>
             </div>
 

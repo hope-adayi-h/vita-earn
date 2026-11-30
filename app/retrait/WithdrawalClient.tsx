@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCurrency } from "@/context/CurrencyContext";
+import { formatConvertedNumber } from "@/lib/currency";
 import type { WithdrawalPageData } from "./actions";
 import { submitWithdrawalAction } from "./actions";
 import { PlatformLogo } from "@/components/PlatformLogo";
@@ -97,7 +98,7 @@ const WITHDRAWAL_TYPES_CONFIG: Record<
 };
 
 export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
-  const { formatMoney: formatFCFA } = useCurrency();
+  const { rateInfo, formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTypeKey = searchParams.get("type") || "solde";
@@ -293,7 +294,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
           </div>
           {isTaskWithdrawal && (
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
-              Palier retrait : 4 500 FCFA
+              Palier retrait : {formatFCFA(4500)}
             </span>
           )}
         </div>
@@ -306,7 +307,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
           <div className="flex-1 text-xs text-amber-900 dark:text-amber-200">
             <p className="font-bold text-sm">Compte en attente d&apos;activation</p>
             <p className="mt-0.5 text-amber-800/90 dark:text-amber-300">
-              Pour débloquer les retraits instantanés par T-Money et Flooz, veuillez activer votre adhésion unique de 4 500 FCFA.
+              Pour débloquer les retraits instantanés par Mobile Money, veuillez activer votre adhésion unique de {formatFCFA(4500)}.
             </p>
             <Link
               href="/activation"
@@ -334,7 +335,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
             Effectuer un Retrait
           </h2>
           <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-800">
-            Frais : 500 FCFA
+            Frais : {formatFCFA(withdrawalFee)}
           </span>
         </div>
 
@@ -400,7 +401,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
               <label htmlFor="amount" className="text-xs font-bold text-gray-800 dark:text-gray-200">
                 Entrer le montant
               </label>
-              <span className="text-[10px] text-gray-500">Min: 4 500 FCFA</span>
+              <span className="text-[10px] text-gray-500">Min: {formatFCFA(4500)}</span>
             </div>
 
             <div className="relative">
@@ -411,12 +412,12 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
                 max={availableBalance > 0 ? availableBalance : undefined}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value ? parseInt(e.target.value, 10) : "")}
-                placeholder="Entrer le montant (ex: 4 500)"
+                placeholder={`Entrer le montant (ex: ${formatConvertedNumber(4500, rateInfo)})`}
                 required
                 className="w-full touch-target px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-[#1E2E24] bg-white dark:bg-[#17241C] text-sm font-bold text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-[#16A34A]"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-extrabold text-gray-400">
-                FCFA
+                {rateInfo.currencySymbol}
               </span>
             </div>
           </div>
@@ -431,7 +432,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
             </div>
             <div className="flex items-center justify-between text-amber-700 dark:text-amber-400">
               <span>Frais de retrait fixes :</span>
-              <span className="font-bold">- 500 FCFA</span>
+              <span className="font-bold">- {formatFCFA(withdrawalFee)}</span>
             </div>
             <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 text-[11px]">
               <span>Numéro récepteur sécurisé :</span>
@@ -499,7 +500,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
               </div>
               <div className="flex justify-between text-amber-700 dark:text-amber-400">
                 <span>Frais fixes déduits :</span>
-                <span className="font-bold">- 500 FCFA</span>
+                <span className="font-bold">- {formatFCFA(withdrawalFee)}</span>
               </div>
               <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold border-t border-gray-200 dark:border-[#1E2E24] pt-1 text-sm">
                 <span>Net envoyé sur votre compte :</span>

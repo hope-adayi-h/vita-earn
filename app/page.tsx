@@ -778,10 +778,10 @@ export default async function HomePage() {
 
         <div className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[11px] font-bold text-[#4B5563] uppercase tracking-wider">
-            XOF
+            {userCurrencyRate.currencySymbol}
           </span>
           <span className="text-2xl sm:text-3xl font-black text-[#1F2937] tracking-tight">
-            {triviaEarnings.toLocaleString("fr-FR")}
+            {formatConvertedNumber(triviaEarnings, userCurrencyRate)}
           </span>
         </div>
       </div>

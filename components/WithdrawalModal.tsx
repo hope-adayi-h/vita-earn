@@ -31,7 +31,7 @@ const OPERATORS = [
 ];
 
 export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
-  const { formatMoney: formatFCFA } = useCurrency();
+  const { rateInfo, formatMoney: formatFCFA } = useCurrency();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [amount, setAmount] = useState<number>(availableBalance >= 2000 ? 2000 : 0);
@@ -56,7 +56,7 @@ export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
     setSuccess(null);
 
     if (amount < 2000) {
-      setError("Le montant minimum de retrait est de 2 000 FCFA.");
+      setError(`Le montant minimum de retrait est de ${formatFCFA(2000)}.`);
       return;
     }
 
@@ -154,7 +154,7 @@ export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
                   </span>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                  Minimum : 2 000 FCFA
+                  Minimum : {formatFCFA(2000)}
                 </span>
               </div>
 
@@ -177,7 +177,7 @@ export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
                 {/* 1. Montant */}
                 <div>
                   <label className="block text-xs font-bold text-vita-text uppercase tracking-wider mb-1.5">
-                    Montant à retirer (FCFA)
+                    Montant à retirer ({rateInfo.currencySymbol})
                   </label>
                   <input
                     type="number"
@@ -284,7 +284,7 @@ export function WithdrawalModal({ availableBalance }: WithdrawalModalProps) {
                 <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900 space-y-1 text-[11px]">
                   <div className="flex justify-between">
                     <span>Frais de transfert Mobile Money fixes :</span>
-                    <span className="font-bold">500 FCFA</span>
+                    <span className="font-bold">{formatFCFA(feeAmount)}</span>
                   </div>
                   <div className="flex justify-between text-xs font-black border-t border-amber-200/70 pt-1 text-vita-deep">
                     <span>Montant net versé sur votre compte :</span>
