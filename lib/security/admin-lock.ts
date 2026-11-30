@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * MODULE DE SÉCURITÉ DU SAS D'ACCÈS ADMINISTRATEUR VITA EARN
@@ -90,6 +92,21 @@ export function verifyAdminCode(inputCode: string): boolean {
 }
 
 /**
+ * Vérifie le code personnel de l'administrateur secondaire en temps constant.
+ * Lit exclusivement ADMIN_SECONDARY_CODE (sans valeur par défaut, échec fermé si absent).
+ */
+export function verifySecondaryAdminCode(inputCode: string): boolean {
+  if (!inputCode) return false;
+  const expected = (process.env.ADMIN_SECONDARY_CODE || "").trim();
+  if (!expected) return false;
+
+  const bufInput = Buffer.from(inputCode.trim(), "utf8");
+  const bufExpected = Buffer.from(expected, "utf8");
+  if (bufInput.length !== bufExpected.length) return false;
+  return crypto.timingSafeEqual(bufInput, bufExpected);
+}
+
+/**
  * Vérifie si le déverrouillage est bloqué par trop de tentatives
  */
 export function checkAdminLockRateLimit(ipOrId: string = "admin"): {
@@ -147,15 +164,18 @@ export function generateAdminSessionToken(userEmail: string): string {
 /**
  * Valide un jeton de session administrateur
  */
-export function validateAdminSessionToken(token: string | undefined): boolean {
-  if (!token) return false;
+export function parseAdminSessionToken(token: string | undefined): {
+  valid: boolean;
+  email: string;
+} {
+  if (!token) return { valid: false, email: "" };
   const parts = token.split(":");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return { valid: false, email: "" };
 
   const [email, expiresAtStr, signature] = parts;
   const expiresAt = parseInt(expiresAtStr, 10);
   if (isNaN(expiresAt) || Date.now() > expiresAt) {
-    return false; // Expiré
+    return { valid: false, email: "" };
   }
 
   const expectedSignature = crypto
@@ -163,10 +183,66 @@ export function validateAdminSessionToken(token: string | undefined): boolean {
     .update(`${email}:${expiresAtStr}`)
     .digest("hex");
 
-  return crypto.timingSafeEqual(
-    Buffer.from(signature, "utf-8"),
-    Buffer.from(expectedSignature, "utf-8")
-  );
+  const bufSig = Buffer.from(signature, "utf-8");
+  const bufExp = Buffer.from(expectedSignature, "utf-8");
+  if (bufSig.length !== bufExp.length) return { valid: false, email: "" };
+
+  return {
+    valid: crypto.timingSafeEqual(bufSig, bufExp),
+    email: email || "",
+  };
+}
+
+export function validateAdminSessionToken(token: string | undefined): boolean {
+  return parseAdminSessionToken(token).valid;
+}
+
+/**
+ * Identifie côté serveur l'utilisateur connecté et vérifie son statut admin
+ * via Supabase Auth (getUser) + table profiles, avec repli Super Admin Espoir.
+ */
+export async function getServerVerifiedAdminIdentity(): Promise<{
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  userEmail: string;
+  userId: string;
+}> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      const adminClient = createAdminClient();
+      const { data: profile } = await adminClient
+        .from("profiles")
+        .select("role, full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const email = user.email || "";
+      const isSuper = email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+
+      if (isSuper || profile?.role === "admin") {
+        return {
+          isAdmin: true,
+          isSuperAdmin: isSuper,
+          userEmail: email,
+          userId: user.id,
+        };
+      }
+
+      return { isAdmin: false, isSuperAdmin: false, userEmail: email, userId: user.id };
+    }
+  } catch {}
+
+  const session = await checkAdminSession();
+  if (session.isAdmin && session.isSuperAdmin) {
+    return session;
+  }
+
+  return { isAdmin: false, isSuperAdmin: false, userEmail: "", userId: "" };
 }
 
 /**
@@ -195,13 +271,16 @@ export async function checkAdminSession(): Promise<{
   let isSuperAdmin = false;
 
   // 1. Si le sas admin est déjà déverrouillé par le jeton HMAC valide -> Admin validé immédiatement
-  const isUnlocked = await isAdminUnlocked();
-  if (isUnlocked) {
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const parsedToken = parseAdminSessionToken(token);
+  if (parsedToken.valid) {
+    const tokenEmail = parsedToken.email || SUPER_ADMIN_EMAIL;
+    const tokenIsSuper = tokenEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
     return {
       isAdmin: true,
-      isSuperAdmin: true,
-      userEmail: SUPER_ADMIN_EMAIL,
-      userId: "usr_espoir_master",
+      isSuperAdmin: tokenIsSuper,
+      userEmail: tokenEmail,
+      userId: tokenIsSuper ? "usr_espoir_master" : tokenEmail,
     };
   }
 
