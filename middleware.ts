@@ -66,6 +66,7 @@ export async function middleware(request: NextRequest) {
     path.startsWith("/_next/") ||
     path.startsWith("/images/") ||
     path === "/favicon.ico" ||
+    path === "/google0324c46f37289f7c.html" ||
     /\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|woff|woff2|json)$/i.test(path)
   ) {
     return NextResponse.next();
