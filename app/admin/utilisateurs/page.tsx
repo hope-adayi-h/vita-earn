@@ -279,7 +279,7 @@ export default async function AdminUtilisateursPage({
       isBanned: user.isBanned,
       bannedReason: user.bannedReason,
       referralCode: user.referralCode,
-      upline: user.upline || (user.role === "admin" ? "Aucun (Fondateur)" : "Espoir"),
+      upline: user.upline || (user.role === "admin" ? "Aucun (Fondateur)" : undefined),
       balance: user.balance,
       points: totalProfit,
       profit: totalProfit,
@@ -333,7 +333,8 @@ export default async function AdminUtilisateursPage({
         initialFilter={
           searchParams?.filter === "activated" ||
           searchParams?.filter === "pending" ||
-          searchParams?.filter === "admin"
+          searchParams?.filter === "admin" ||
+          searchParams?.filter === "no_upline"
             ? searchParams.filter
             : "all"
         }

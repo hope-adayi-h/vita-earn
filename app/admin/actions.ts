@@ -1306,6 +1306,351 @@ export async function changeUserUplineAction(params: {
 }
 
 /**
+ * Attribue un parrain à un compte déjà activé qui s'était inscrit sans lien de parrainage,
+ * et distribue de façon idempotente les commissions N1 (2 000), N2 (1 000) et N3 (500).
+ */
+export async function assignSponsorToActivatedUserAction(params: {
+  userId: string;
+  identifier: string;
+  sponsorUsername: string;
+}): Promise<{
+  success?: boolean;
+  error?: string;
+  message?: string;
+  newUpline?: string;
+  commissionDistributed?: number;
+}> {
+  try {
+    const { user, isAdmin } = await verifyAdminUser();
+    if (!isAdmin) {
+      return { error: "Accès refusé : privilèges administrateur requis." };
+    }
+
+    const cleanSponsor = params.sponsorUsername.trim().replace(/^@/, "");
+    if (!cleanSponsor || cleanSponsor.length < 2) {
+      return { error: "Veuillez saisir le nom d'utilisateur du parrain." };
+    }
+
+    const PLATFORM_WALLET_ID = "7701b857-c172-424c-8394-089ab5116b51";
+    const adminClient = createAdminClient();
+    const safeSponsor = sanitizePostgrestValue(cleanSponsor);
+
+    // 1. Trouver l'utilisateur cible dans Supabase profiles
+    let targetUuid = params.userId;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      params.userId
+    );
+    let targetProfile: { id: string; is_activated: boolean; username: string | null; full_name: string | null } | null = null;
+
+    if (isUuid) {
+      const { data } = await adminClient
+        .from("profiles")
+        .select("id, is_activated, username, full_name")
+        .eq("id", params.userId)
+        .maybeSingle();
+      targetProfile = data;
+    } else {
+      const safeId = sanitizePostgrestValue(params.identifier.split("@")[0] || params.identifier);
+      const { data } = await adminClient
+        .from("profiles")
+        .select("id, is_activated, username, full_name")
+        .or(`username.ilike.${safeId},full_name.ilike.${safeId}`)
+        .maybeSingle();
+      targetProfile = data;
+      if (data?.id) targetUuid = data.id;
+    }
+
+    const localTarget = findUserByIdentifier(params.identifier || params.userId);
+    const isActivated = Boolean(targetProfile?.is_activated || localTarget?.isActivated);
+    if (!isActivated) {
+      return { error: "Cet utilisateur n'est pas encore activé." };
+    }
+
+    // 2. Vérifier que l'utilisateur cible n'a pas déjà de parrain
+    if (targetProfile) {
+      const { data: existingRef } = await adminClient
+        .from("referrals")
+        .select("id")
+        .eq("referred_id", targetUuid)
+        .maybeSingle();
+
+      if (existingRef) {
+        return { error: "Cet utilisateur possède déjà un parrain enregistré." };
+      }
+    } else if (
+      localTarget?.upline &&
+      localTarget.upline !== "Aucun" &&
+      localTarget.upline !== "No One" &&
+      localTarget.upline !== "Aucun (Fondateur)"
+    ) {
+      return { error: "Cet utilisateur possède déjà un parrain enregistré." };
+    }
+
+    // 3. Rechercher le parrain dans Supabase profiles (exactement par username, full_name ou code)
+    const { data: sponsorProfile } = await adminClient
+      .from("profiles")
+      .select("id, username, full_name, referral_code")
+      .or(
+        `username.ilike.${safeSponsor},full_name.ilike.${safeSponsor},referral_code.eq.${safeSponsor.toUpperCase()}`
+      )
+      .maybeSingle();
+
+    const localSponsor = findUserByIdentifier(cleanSponsor);
+    if (!sponsorProfile && !localSponsor) {
+      return {
+        error: `Parrain "${cleanSponsor}" introuvable. Vérifiez le nom d'utilisateur exact.`,
+      };
+    }
+
+    const sponsorId = sponsorProfile?.id || localSponsor?.id || "";
+    const sponsorDisplayName =
+      sponsorProfile?.full_name ||
+      sponsorProfile?.username ||
+      localSponsor?.username ||
+      cleanSponsor;
+
+    if (sponsorId === targetUuid) {
+      return { error: "Un utilisateur ne peut pas être son propre parrain." };
+    }
+
+    let distributedAmount = 0;
+
+    if (targetProfile && sponsorProfile) {
+      // Vérifier qu'il n'y a pas de boucle de parrainage sur 3 niveaux
+      const { data: spRef1 } = await adminClient
+        .from("referrals")
+        .select("referrer_id")
+        .eq("referred_id", sponsorProfile.id)
+        .maybeSingle();
+
+      if (spRef1?.referrer_id === targetUuid) {
+        return { error: "Impossible : boucle de parrainage détectée." };
+      }
+
+      const l2ReferrerId =
+        spRef1?.referrer_id && spRef1.referrer_id !== targetUuid && spRef1.referrer_id !== sponsorProfile.id
+          ? spRef1.referrer_id
+          : null;
+
+      let l3ReferrerId: string | null = null;
+      if (l2ReferrerId) {
+        const { data: spRef2 } = await adminClient
+          .from("referrals")
+          .select("referrer_id")
+          .eq("referred_id", l2ReferrerId)
+          .maybeSingle();
+
+        if (spRef2?.referrer_id === targetUuid) {
+          return { error: "Impossible : boucle de parrainage détectée." };
+        }
+        if (
+          spRef2?.referrer_id &&
+          spRef2.referrer_id !== sponsorProfile.id &&
+          spRef2.referrer_id !== l2ReferrerId
+        ) {
+          l3ReferrerId = spRef2.referrer_id;
+        }
+      }
+
+      // 4. Enregistrer le lien de parrainage dans `referrals`
+      const { error: insertRefError } = await adminClient.from("referrals").insert({
+        referrer_id: sponsorProfile.id,
+        referred_id: targetUuid,
+      });
+
+      if (insertRefError) {
+        return { error: "Erreur lors de l'enregistrement du parrainage en base." };
+      }
+
+      // 5. Distribuer les commissions N1/N2/N3 de manière idempotente (si jamais distribuées)
+      const { count: existingCommCount } = await adminClient
+        .from("commissions")
+        .select("id", { count: "exact", head: true })
+        .eq("buyer_id", targetUuid);
+
+      if ((existingCommCount || 0) === 0) {
+        // Récupérer le paiement d'activation existant ou en créer un si absent
+        const { data: existingPayment } = await adminClient
+          .from("payments")
+          .select("id")
+          .eq("user_id", targetUuid)
+          .eq("purpose", "activation")
+          .eq("status", "succeeded")
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        let validPaymentId = existingPayment?.id;
+        if (!validPaymentId) {
+          const { data: createdPay } = await adminClient
+            .from("payments")
+            .insert({
+              user_id: targetUuid,
+              amount: 4500,
+              purpose: "activation",
+              status: "succeeded",
+              provider: "admin_manual",
+              provider_ref: `adm_sponsor_${Date.now()}`,
+              idempotency_key: `idemp_adm_sponsor_${targetUuid}_${Date.now()}`,
+            })
+            .select("id")
+            .single();
+          validPaymentId = createdPay?.id;
+        }
+
+        if (validPaymentId) {
+          const [w1Res, w2Res, w3Res] = await Promise.all([
+            adminClient.from("wallets").select("id").eq("user_id", sponsorProfile.id).maybeSingle(),
+            l2ReferrerId
+              ? adminClient.from("wallets").select("id").eq("user_id", l2ReferrerId).maybeSingle()
+              : Promise.resolve({ data: null }),
+            l3ReferrerId
+              ? adminClient.from("wallets").select("id").eq("user_id", l3ReferrerId).maybeSingle()
+              : Promise.resolve({ data: null }),
+          ]);
+
+          const w1Id = w1Res.data?.id;
+          const w2Id = w2Res.data?.id;
+          const w3Id = w3Res.data?.id;
+
+          const txId = crypto.randomUUID();
+          const ledgerEntries: Array<Record<string, unknown>> = [];
+          const commissionRecords: Array<Record<string, unknown>> = [];
+
+          if (w1Id) {
+            ledgerEntries.push({
+              tx_id: txId,
+              wallet_id: w1Id,
+              amount: 2000,
+              entry_type: "commission_level_1",
+              reference_id: validPaymentId,
+              description: "Commission Parrainage Niveau 1 (Attribution admin)",
+            });
+            commissionRecords.push({
+              beneficiary_id: sponsorProfile.id,
+              buyer_id: targetUuid,
+              payment_id: validPaymentId,
+              level: 1,
+              amount: 2000,
+              status: "available",
+            });
+            distributedAmount += 2000;
+          }
+
+          if (w2Id && l2ReferrerId) {
+            ledgerEntries.push({
+              tx_id: txId,
+              wallet_id: w2Id,
+              amount: 1000,
+              entry_type: "commission_level_2",
+              reference_id: validPaymentId,
+              description: "Commission Parrainage Niveau 2 (Attribution admin)",
+            });
+            commissionRecords.push({
+              beneficiary_id: l2ReferrerId,
+              buyer_id: targetUuid,
+              payment_id: validPaymentId,
+              level: 2,
+              amount: 1000,
+              status: "available",
+            });
+            distributedAmount += 1000;
+          }
+
+          if (w3Id && l3ReferrerId) {
+            ledgerEntries.push({
+              tx_id: txId,
+              wallet_id: w3Id,
+              amount: 500,
+              entry_type: "commission_level_3",
+              reference_id: validPaymentId,
+              description: "Commission Parrainage Niveau 3 (Attribution admin)",
+            });
+            commissionRecords.push({
+              beneficiary_id: l3ReferrerId,
+              buyer_id: targetUuid,
+              payment_id: validPaymentId,
+              level: 3,
+              amount: 500,
+              status: "available",
+            });
+            distributedAmount += 500;
+          }
+
+          if (distributedAmount > 0) {
+            ledgerEntries.push({
+              tx_id: txId,
+              wallet_id: PLATFORM_WALLET_ID,
+              amount: -distributedAmount,
+              entry_type: "fee_debit",
+              reference_id: validPaymentId,
+              description: "Réallocation commissions parrainage attribué par l'admin",
+            });
+
+            await adminClient.from("ledger_entries").insert(ledgerEntries);
+            await adminClient.from("commissions").insert(commissionRecords);
+          }
+        }
+      }
+
+      await adminClient.from("audit_logs").insert({
+        user_id: user.id,
+        action: "admin_assigned_sponsor_no_upline",
+        entity_type: "referrals",
+        entity_id: targetUuid,
+      });
+    }
+
+    // 6. Mise à jour du store local et du cookie de session
+    updateUserUpline(params.identifier || params.userId, sponsorDisplayName);
+
+    try {
+      const cookieStore = cookies();
+      const raw = cookieStore.get("vita_accounts")?.value;
+      if (raw) {
+        const accounts = JSON.parse(raw);
+        if (Array.isArray(accounts)) {
+          const cleanUser = (params.identifier || params.userId).toLowerCase().trim();
+          const acc = accounts.find(
+            (a: Record<string, unknown>) =>
+              a.id === params.userId ||
+              (typeof a.email === "string" && a.email.toLowerCase() === cleanUser) ||
+              (typeof a.username === "string" && a.username.toLowerCase() === cleanUser)
+          );
+          if (acc) {
+            acc.upline = sponsorDisplayName;
+            cookieStore.set("vita_accounts", JSON.stringify(accounts), {
+              path: "/",
+              httpOnly: true,
+              maxAge: 60 * 60 * 24 * 365,
+            });
+          }
+        }
+      }
+    } catch {}
+
+    revalidatePath("/admin/utilisateurs");
+    revalidatePath("/admin/arbre");
+    revalidatePath("/profil");
+    revalidatePath("/equipe");
+    revalidatePath("/retraits");
+
+    return {
+      success: true,
+      message:
+        distributedAmount > 0
+          ? `Parrain @${sponsorDisplayName} attribué avec succès (${distributedAmount} FCFA de commissions distribuées).`
+          : `Parrain @${sponsorDisplayName} attribué avec succès.`,
+      newUpline: sponsorDisplayName,
+      commissionDistributed: distributedAmount,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Erreur inattendue.";
+    return { error: message };
+  }
+}
+
+/**
  * Modification du numéro de téléphone d'un utilisateur par l'administrateur
  */
 export async function updateUserPhoneAction(params: {

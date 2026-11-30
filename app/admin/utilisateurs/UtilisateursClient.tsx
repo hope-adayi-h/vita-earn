@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatDateLome } from "@/lib/utils/format-date";
 import {
@@ -45,6 +46,7 @@ import {
   updateUserPhoneAction,
   manageAdminRoleAction,
   adminUpdateUserCountryAction,
+  assignSponsorToActivatedUserAction,
 } from "@/app/admin/actions";
 import { CountrySelect } from "@/components/CountrySelect";
 import { CountryFlag } from "@/components/CountryFlag";
@@ -107,7 +109,7 @@ interface UtilisateursClientProps {
   initialUsers: UserItem[];
   isSuperAdmin: boolean;
   currentUserEmail: string;
-  initialFilter?: "all" | "activated" | "pending" | "admin";
+  initialFilter?: "all" | "activated" | "pending" | "admin" | "no_upline";
 }
 
 export function UtilisateursClient({
@@ -116,10 +118,12 @@ export function UtilisateursClient({
   currentUserEmail,
   initialFilter = "all",
 }: UtilisateursClientProps) {
+  const router = useRouter();
   const [users, setUsers] = useState<UserItem[]>(initialUsers);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "activated" | "pending" | "admin">(initialFilter);
+  const [filter, setFilter] = useState<"all" | "activated" | "pending" | "admin" | "no_upline">(initialFilter);
   const [selectedUser, setSelectedUser] = useState<UserItem | null>(null);
+  const [sponsorInputs, setSponsorInputs] = useState<Record<string, string>>({});
 
   // Formulaires dans le modal
   const [newPassword, setNewPassword] = useState("");
@@ -164,9 +168,19 @@ export function UtilisateursClient({
     });
   };
 
+  const isUserWithoutUpline = (u: UserItem) =>
+    u.isActivated &&
+    !u.isBanned &&
+    u.role !== "admin" &&
+    (!u.upline ||
+      u.upline === "Aucun" ||
+      u.upline === "No One" ||
+      u.upline === "Aucun (Fondateur)");
+
   const activatedUsersCount = users.filter((u) => u.isActivated && !u.isBanned).length;
   const pendingUsersCount = users.filter((u) => !u.isActivated && !u.isBanned).length;
   const adminUsersCount = users.filter((u) => u.role === "admin").length;
+  const noUplineActivatedCount = users.filter(isUserWithoutUpline).length;
 
   const filteredUsers = users.filter((u) => {
     const q = search.toLowerCase().trim();
@@ -182,8 +196,45 @@ export function UtilisateursClient({
     if (filter === "activated") return u.isActivated && !u.isBanned;
     if (filter === "pending") return !u.isActivated && !u.isBanned;
     if (filter === "admin") return u.role === "admin";
+    if (filter === "no_upline") return isUserWithoutUpline(u);
     return true;
   });
+
+  const handleAssignSponsor = (u: UserItem) => {
+    const sponsorUsername = (sponsorInputs[u.id] || "").trim();
+    if (!sponsorUsername) {
+      setMessage({ type: "error", text: "Veuillez saisir le nom d'utilisateur du parrain." });
+      return;
+    }
+
+    setMessage(null);
+    startTransition(async () => {
+      const res = await assignSponsorToActivatedUserAction({
+        userId: u.id,
+        identifier: u.email || u.username,
+        sponsorUsername,
+      });
+
+      if (res.error) {
+        setMessage({ type: "error", text: res.error });
+      } else {
+        const assignedName = res.newUpline || sponsorUsername;
+        setMessage({
+          type: "success",
+          text: res.message || `Parrain @${assignedName} attribué avec succès.`,
+        });
+        setUsers((prev) =>
+          prev.map((item) => (item.id === u.id ? { ...item, upline: assignedName } : item))
+        );
+        setSponsorInputs((prev) => {
+          const next = { ...prev };
+          delete next[u.id];
+          return next;
+        });
+        router.refresh();
+      }
+    });
+  };
 
   // 1. Activer manuellement un compte
   const handleActivate = (user: UserItem) => {
@@ -445,8 +496,8 @@ export function UtilisateursClient({
         </div>
       </div>
 
-      {/* 2 Cartes de Synthèse Directe : Activés vs En Attente d'Activation */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      {/* 3 Cartes de Synthèse Directe : Activés, En Attente, Actifs sans Parrain */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <button
           type="button"
           onClick={() => setFilter("activated")}
@@ -493,6 +544,31 @@ export function UtilisateursClient({
             </div>
             <div className="text-2xl font-black text-amber-600">
               {pendingUsersCount}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilter("no_upline")}
+          className={`p-4 rounded-3xl border text-left transition-all cursor-pointer ${
+            filter === "no_upline"
+              ? "bg-emerald-50 border-emerald-600 shadow-xs"
+              : "bg-white border-slate-200/80 hover:border-emerald-300"
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-bold text-slate-900">Comptes Actifs sans Parrain</div>
+                <div className="text-[11px] text-slate-500">Inscrits sans lien de parrainage</div>
+              </div>
+            </div>
+            <div className="text-2xl font-black text-emerald-700">
+              {noUplineActivatedCount}
             </div>
           </div>
         </button>
@@ -573,6 +649,17 @@ export function UtilisateursClient({
             }`}
           >
             Admins ({adminUsersCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilter("no_upline")}
+            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              filter === "no_upline"
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            Actifs sans parrain ({noUplineActivatedCount})
           </button>
         </div>
       </div>
@@ -671,6 +758,34 @@ export function UtilisateursClient({
                         </span>
                       )}
                     </div>
+                    {/* Attribution directe de parrain pour les comptes actifs sans parrain */}
+                    {isUserWithoutUpline(u) && (
+                      <div className="mt-2.5 p-2.5 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center gap-2">
+                        <span className="text-[11px] font-bold text-emerald-900 shrink-0">
+                          Attribuer un parrain :
+                        </span>
+                        <div className="flex items-center gap-2 flex-1">
+                          <input
+                            type="text"
+                            value={sponsorInputs[u.id] || ""}
+                            onChange={(e) =>
+                              setSponsorInputs((prev) => ({ ...prev, [u.id]: e.target.value }))
+                            }
+                            placeholder="Nom d'utilisateur du parrain (ex: Kamsho)"
+                            className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-semibold text-slate-900 focus:outline-hidden focus:border-emerald-600"
+                          />
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleAssignSponsor(u)}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>Enregistrer</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
