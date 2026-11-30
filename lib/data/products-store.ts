@@ -528,10 +528,6 @@ export async function getSellersAtQuotaSummary(): Promise<SellerQuotaSummary[]> 
         g.sellerUsername.toLowerCase() === info.sellerUsername.toLowerCase()
     );
 
-    if (grant?.dismissed && info.count <= settings.freeProductsLimit && grant.extraSlotsGranted === 0 && !grant.isUnlimited) {
-      continue;
-    }
-
     const hasReachedBase = info.count >= settings.freeProductsLimit;
     if (!hasReachedBase && !grant) continue;
 
@@ -612,31 +608,11 @@ export async function grantSellerExtraQuota(params: {
 export async function removeSellerQuotaEntry(sellerKey: string): Promise<SellerQuotaSummary[]> {
   const grants = await getAllSellerQuotaGrants();
   const cleanKey = sellerKey.trim().toLowerCase();
-  const idx = grants.findIndex((g) => g.sellerKey.toLowerCase() === cleanKey);
+  const filtered = grants.filter(
+    (g) => g.sellerKey.toLowerCase() !== cleanKey && g.sellerId.toLowerCase() !== cleanKey
+  );
 
-  if (idx >= 0) {
-    grants[idx] = {
-      ...grants[idx],
-      extraSlotsGranted: 0,
-      isUnlimited: false,
-      dismissed: true,
-      updatedAt: new Date().toISOString(),
-    };
-  } else {
-    grants.push({
-      sellerKey: cleanKey,
-      sellerId: cleanKey,
-      sellerUsername: cleanKey,
-      sellerPhone: "",
-      extraSlotsGranted: 0,
-      isUnlimited: false,
-      dismissed: true,
-      updatedAt: new Date().toISOString(),
-      grantedBy: "admin",
-    });
-  }
-
-  await persistSellerQuotaGrants(grants);
+  await persistSellerQuotaGrants(filtered);
   return getSellersAtQuotaSummary();
 }
 
