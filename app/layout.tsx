@@ -114,6 +114,10 @@ export default async function RootLayout({
     } catch {}
   }
 
+  let canAccessSecretAdmin =
+    currentUser?.email?.toLowerCase() === "adayiespoir60@gmail.com" ||
+    currentUser?.name?.toLowerCase() === "espoir";
+
   try {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -123,6 +127,10 @@ export default async function RootLayout({
         .select("is_activated, role, full_name")
         .eq("id", user.id)
         .single();
+
+      if (profile?.role === "admin") {
+        canAccessSecretAdmin = true;
+      }
 
       currentUser = {
         email: user.email,
@@ -142,7 +150,7 @@ export default async function RootLayout({
       <body className="min-h-screen flex flex-col bg-vita-surface text-vita-text antialiased">
         <AppProvider>
           <CurrencyProvider initialRateInfo={userCurrencyRate}>
-            <Navbar user={currentUser} />
+            <Navbar user={currentUser} canAccessSecretAdmin={canAccessSecretAdmin} />
             <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8">
               {children}
             </main>

@@ -1,7 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
 import {
   getMaintenanceSettings,
   setMaintenanceSettings,
@@ -10,30 +10,9 @@ import {
 } from "@/lib/data/maintenance-store";
 
 async function requireAdmin() {
-  const cookieStore = cookies();
-  const adminUnlocked = cookieStore.get("vita_admin_unlocked")?.value;
-  const testRole = cookieStore.get("vita_test_role")?.value;
-  const testUser = cookieStore.get("vita_test_user")?.value;
-  const sessionUser = cookieStore.get("vita_session_user")?.value;
-
-  let isAdmin = false;
-  if (adminUnlocked) isAdmin = true;
-  if (testRole === "admin") isAdmin = true;
-  if (testUser?.toLowerCase() === "espoir") isAdmin = true;
-  if (sessionUser) {
-    try {
-      const parsed = JSON.parse(decodeURIComponent(sessionUser));
-      if (
-        parsed?.role === "admin" ||
-        parsed?.username?.toLowerCase() === "espoir" ||
-        parsed?.email === "adayiespoir60@gmail.com"
-      ) {
-        isAdmin = true;
-      }
-    } catch {}
-  }
-
-  if (!isAdmin) redirect("/admin/lock");
+  const { isAdmin } = await checkAdminSession();
+  const unlocked = await isAdminUnlocked();
+  if (!isAdmin || !unlocked) redirect("/");
 }
 
 export async function saveMaintenanceSettingsAction(formData: FormData) {

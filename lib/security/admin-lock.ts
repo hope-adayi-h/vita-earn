@@ -1,5 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * MODULE DE SÉCURITÉ DU SAS D'ACCÈS ADMINISTRATEUR VITA EARN
@@ -120,15 +122,50 @@ export function verifyAdminCode(inputCode: string): boolean {
 }
 
 /**
- * Vérifie si le déverrouillage est bloqué par trop de tentatives
+ * Vérifie le code personnel de l'administrateur secondaire en temps constant.
+ * Lit exclusivement ADMIN_SECONDARY_CODE (sans valeur par défaut, échec fermé si absent).
  */
-export function checkAdminLockRateLimit(ipOrId: string = "admin"): {
+export function verifySecondaryAdminCode(inputCode: string): boolean {
+  if (!inputCode) return false;
+  const expected = (process.env.ADMIN_SECONDARY_CODE || "").trim();
+  if (!expected) return false;
+
+  const bufInput = Buffer.from(inputCode.trim(), "utf8");
+  const bufExpected = Buffer.from(expected, "utf8");
+  if (bufInput.length !== bufExpected.length) return false;
+  return crypto.timingSafeEqual(bufInput, bufExpected);
+}
+
+/**
+ * Vérifie si le déverrouillage est bloqué par trop de tentatives (Supabase + repli mémoire)
+ */
+export async function checkAdminLockRateLimit(ipOrId: string = "admin"): Promise<{
   allowed: boolean;
   lockedMinutesRemaining: number;
-} {
+}> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
   const now = Date.now();
-  const attempt = failedAttempts.get(ipOrId);
 
+  try {
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient
+      .from("admin_lock_attempts")
+      .select("locked_until")
+      .eq("identifier", key)
+      .maybeSingle();
+
+    if (!error && data?.locked_until) {
+      const lockedMs = new Date(data.locked_until).getTime();
+      if (!Number.isNaN(lockedMs) && lockedMs > now) {
+        return {
+          allowed: false,
+          lockedMinutesRemaining: Math.ceil((lockedMs - now) / 60000),
+        };
+      }
+    }
+  } catch {}
+
+  const attempt = failedAttempts.get(key);
   if (attempt && attempt.lockedUntil > now) {
     const remaining = Math.ceil((attempt.lockedUntil - now) / 60000);
     return { allowed: false, lockedMinutesRemaining: remaining };
@@ -138,27 +175,58 @@ export function checkAdminLockRateLimit(ipOrId: string = "admin"): {
 }
 
 /**
- * Enregistre un échec de code
+ * Enregistre un échec de code (5 échecs => blocage de 15 minutes)
  */
-export function registerFailedAdminAttempt(ipOrId: string = "admin") {
+export async function registerFailedAdminAttempt(ipOrId: string = "admin"): Promise<void> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
   const now = Date.now();
-  const attempt = failedAttempts.get(ipOrId) || { count: 0, lockedUntil: 0 };
-  attempt.count += 1;
 
-  if (attempt.count >= 4) {
-    // Verrouillage 15 minutes après 4 échecs
+  try {
+    const adminClient = createAdminClient();
+    const { data } = await adminClient
+      .from("admin_lock_attempts")
+      .select("attempts, locked_until")
+      .eq("identifier", key)
+      .maybeSingle();
+
+    const prevCount =
+      data?.locked_until && new Date(data.locked_until).getTime() <= now
+        ? 0
+        : Number(data?.attempts || 0);
+    const nextCount = prevCount + 1;
+    const isLocked = nextCount >= 5;
+
+    await adminClient.from("admin_lock_attempts").upsert(
+      {
+        identifier: key,
+        attempts: isLocked ? 0 : nextCount,
+        locked_until: isLocked ? new Date(now + 15 * 60 * 1000).toISOString() : null,
+        updated_at: new Date(now).toISOString(),
+      },
+      { onConflict: "identifier" }
+    );
+  } catch {}
+
+  const attempt = failedAttempts.get(key) || { count: 0, lockedUntil: 0 };
+  attempt.count += 1;
+  if (attempt.count >= 5) {
     attempt.lockedUntil = now + 15 * 60 * 1000;
     attempt.count = 0;
   }
-
-  failedAttempts.set(ipOrId, attempt);
+  failedAttempts.set(key, attempt);
 }
 
 /**
  * Réinitialise les échecs après succès
  */
-export function resetAdminAttempts(ipOrId: string = "admin") {
-  failedAttempts.delete(ipOrId);
+export async function resetAdminAttempts(ipOrId: string = "admin"): Promise<void> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
+  failedAttempts.delete(key);
+
+  try {
+    const adminClient = createAdminClient();
+    await adminClient.from("admin_lock_attempts").delete().eq("identifier", key);
+  } catch {}
 }
 
 /**
@@ -179,18 +247,21 @@ export function generateAdminSessionToken(userEmail: string): string {
 /**
  * Valide un jeton de session administrateur
  */
-export function validateAdminSessionToken(token: string | undefined): boolean {
-  if (!token) return false;
+export function parseAdminSessionToken(token: string | undefined): {
+  valid: boolean;
+  email: string;
+} {
+  if (!token) return { valid: false, email: "" };
   const masterKey = getMasterSecretKey();
-  if (!masterKey) return false;
+  if (!masterKey) return { valid: false, email: "" };
 
   const parts = token.split(":");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return { valid: false, email: "" };
 
   const [email, expiresAtStr, signature] = parts;
   const expiresAt = parseInt(expiresAtStr, 10);
   if (isNaN(expiresAt) || Date.now() > expiresAt) {
-    return false; // Expiré
+    return { valid: false, email: "" };
   }
 
   const expectedSignature = crypto
@@ -198,7 +269,62 @@ export function validateAdminSessionToken(token: string | undefined): boolean {
     .update(`${email}:${expiresAtStr}`)
     .digest("hex");
 
-  return safeTimingEqual(signature, expectedSignature);
+  return {
+    valid: safeTimingEqual(signature, expectedSignature),
+    email: email || "",
+  };
+}
+
+export function validateAdminSessionToken(token: string | undefined): boolean {
+  return parseAdminSessionToken(token).valid;
+}
+
+/**
+ * Identifie côté serveur l'utilisateur connecté et vérifie son statut admin
+ * via Supabase Auth (getUser) + table profiles, avec repli Super Admin Espoir.
+ */
+export async function getServerVerifiedAdminIdentity(): Promise<{
+  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  userEmail: string;
+  userId: string;
+}> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      const adminClient = createAdminClient();
+      const { data: profile } = await adminClient
+        .from("profiles")
+        .select("role, full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      const email = user.email || "";
+      const isSuper = email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+
+      if (isSuper || profile?.role === "admin") {
+        return {
+          isAdmin: true,
+          isSuperAdmin: isSuper,
+          userEmail: email,
+          userId: user.id,
+        };
+      }
+
+      return { isAdmin: false, isSuperAdmin: false, userEmail: email, userId: user.id };
+    }
+  } catch {}
+
+  const session = await checkAdminSession();
+  if (session.isAdmin && session.isSuperAdmin) {
+    return session;
+  }
+
+  return { isAdmin: false, isSuperAdmin: false, userEmail: "", userId: "" };
 }
 
 /**
@@ -227,13 +353,16 @@ export async function checkAdminSession(): Promise<{
   let isSuperAdmin = false;
 
   // 1. Si le sas admin est déjà déverrouillé par le jeton HMAC valide -> Admin validé immédiatement
-  const isUnlocked = await isAdminUnlocked();
-  if (isUnlocked) {
+  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const parsedToken = parseAdminSessionToken(token);
+  if (parsedToken.valid) {
+    const tokenEmail = parsedToken.email || SUPER_ADMIN_EMAIL;
+    const tokenIsSuper = tokenEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
     return {
       isAdmin: true,
-      isSuperAdmin: true,
-      userEmail: SUPER_ADMIN_EMAIL,
-      userId: "usr_espoir_master",
+      isSuperAdmin: tokenIsSuper,
+      userEmail: tokenEmail,
+      userId: tokenIsSuper ? "usr_espoir_master" : tokenEmail,
     };
   }
 

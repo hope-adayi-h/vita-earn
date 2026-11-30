@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   verifyAdminCode,
+  verifySecondaryAdminCode,
   generateAdminSessionToken,
   checkAdminLockRateLimit,
   registerFailedAdminAttempt,
@@ -14,6 +15,7 @@ import {
   getCurrentHourlyInfo,
   SUPER_ADMIN_EMAIL,
   checkAdminSession,
+  getServerVerifiedAdminIdentity,
 } from "@/lib/security/admin-lock";
 import { sanitizePostgrestValue } from "@/lib/security/sanitize-filter";
 import {
@@ -103,28 +105,37 @@ export async function unlockAdminWithCodeAction(
 ): Promise<{ success?: boolean; error?: string }> {
   try {
     const cookieStore = cookies();
-    const adminEmail = SUPER_ADMIN_EMAIL;
+    const identity = await getServerVerifiedAdminIdentity();
+    if (!identity.isAdmin) {
+      return { error: "Accès refusé." };
+    }
+
+    const rateKey = identity.userId || identity.userEmail || SUPER_ADMIN_EMAIL;
 
     // 1. Vérifier la limitation de débit anti-brute-force
-    const rateCheck = checkAdminLockRateLimit(adminEmail);
+    const rateCheck = await checkAdminLockRateLimit(rateKey);
     if (!rateCheck.allowed) {
       return {
-        error: `Accès temporairement verrouillé pour sécurité. Réessayez dans ${rateCheck.lockedMinutesRemaining} minute(s).`,
+        error: `Accès temporairement bloqué. Réessayez dans ${rateCheck.lockedMinutesRemaining} minute(s).`,
       };
     }
 
-    // 2. Vérifier si le code correspond au Code Secret Maître (VITA-ESPOIR-2026) ou au Code Horaire
-    const isValid = verifyAdminCode(code);
+    // 2. Vérifier le code correspondant au compte connecté (Super Admin vs Admin Secondaire)
+    const isValid = identity.isSuperAdmin
+      ? verifyAdminCode(code)
+      : verifySecondaryAdminCode(code);
+
     if (!isValid) {
-      registerFailedAdminAttempt(adminEmail);
+      await registerFailedAdminAttempt(rateKey);
       return {
-        error: "Code d'accès incorrect. Vérifiez votre code secret maître ou le code horaire.",
+        error: "Code d'accès incorrect.",
       };
     }
 
     // 3. Le code est authentifié et valide : réinitialiser les tentatives
-    resetAdminAttempts(adminEmail);
-    const token = generateAdminSessionToken(adminEmail);
+    await resetAdminAttempts(rateKey);
+    const tokenEmail = identity.userEmail || SUPER_ADMIN_EMAIL;
+    const token = generateAdminSessionToken(tokenEmail);
 
     const isProd = process.env.NODE_ENV === "production";
     const secureCookieOpts = {
@@ -141,29 +152,31 @@ export async function unlockAdminWithCodeAction(
       maxAge: 60 * 60 * 2, // 2 heures
     });
 
-    // Établir formellement et durablement la session Super Admin (Espoir)
-    const superAdminSession = {
-      id: "usr_espoir_master",
-      username: "Espoir",
-      fullName: "Espoir",
-      email: SUPER_ADMIN_EMAIL,
-      role: "admin",
-      isActivated: true,
-      country: "Togo",
-      phone: "+228 90 00 00 00",
-    };
+    if (identity.isSuperAdmin) {
+      // Établir formellement la session Super Admin (Espoir) comme avant
+      const superAdminSession = {
+        id: "usr_espoir_master",
+        username: "Espoir",
+        fullName: "Espoir",
+        email: SUPER_ADMIN_EMAIL,
+        role: "admin",
+        isActivated: true,
+        country: "Togo",
+        phone: "+228 90 00 00 00",
+      };
 
-    cookieStore.set("vita_session_user", JSON.stringify(superAdminSession), secureCookieOpts);
-    cookieStore.set("vita_test_role", "admin", secureCookieOpts);
-    cookieStore.set("vita_test_user", "Espoir", secureCookieOpts);
-    cookieStore.set("vita_test_email", SUPER_ADMIN_EMAIL, secureCookieOpts);
-    cookieStore.set("vita_account_activated", "true", secureCookieOpts);
+      cookieStore.set("vita_session_user", JSON.stringify(superAdminSession), secureCookieOpts);
+      cookieStore.set("vita_test_role", "admin", secureCookieOpts);
+      cookieStore.set("vita_test_user", "Espoir", secureCookieOpts);
+      cookieStore.set("vita_test_email", SUPER_ADMIN_EMAIL, secureCookieOpts);
+      cookieStore.set("vita_account_activated", "true", secureCookieOpts);
+    }
 
     // Journal d'audit si Supabase configuré
     try {
       const adminClient = createAdminClient();
       await adminClient.from("audit_logs").insert({
-        user_id: "usr_espoir_master",
+        user_id: identity.isSuperAdmin ? "usr_espoir_master" : identity.userId,
         action: "admin_unlocked_with_code",
         entity_type: "admin_session",
       });
@@ -184,10 +197,15 @@ export async function unlockAdminWithBiometricsAction(): Promise<{
   error?: string;
 }> {
   try {
+    const identity = await getServerVerifiedAdminIdentity();
+    if (!identity.isAdmin || !identity.isSuperAdmin) {
+      return { error: "Méthode non disponible pour ce compte." };
+    }
+
     const cookieStore = cookies();
     const adminEmail = SUPER_ADMIN_EMAIL;
 
-    resetAdminAttempts(adminEmail);
+    await resetAdminAttempts(adminEmail);
     const token = generateAdminSessionToken(adminEmail);
 
     const isProd = process.env.NODE_ENV === "production";

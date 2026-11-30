@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
 import { getMaintenanceSettings } from "@/lib/data/maintenance-store";
+import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
 import { MaintenanceClient } from "./MaintenanceClient";
 import { WrenchIcon } from "lucide-react";
 
@@ -17,30 +17,11 @@ export default async function MaintenancePage({
 }: {
   searchParams?: { saved?: string; error?: string };
 }) {
-  // Vérification admin côté serveur
-  const cookieStore = cookies();
-  const adminUnlocked = cookieStore.get("vita_admin_unlocked")?.value;
-  const testRole = cookieStore.get("vita_test_role")?.value;
-  const testUser = cookieStore.get("vita_test_user")?.value;
-  const sessionUser = cookieStore.get("vita_session_user")?.value;
-
-  let isAdmin = false;
-  if (adminUnlocked) isAdmin = true;
-  if (testRole === "admin") isAdmin = true;
-  if (testUser?.toLowerCase() === "espoir") isAdmin = true;
-  if (sessionUser) {
-    try {
-      const parsed = JSON.parse(decodeURIComponent(sessionUser));
-      if (
-        parsed?.role === "admin" ||
-        parsed?.username?.toLowerCase() === "espoir" ||
-        parsed?.email === "adayiespoir60@gmail.com"
-      ) {
-        isAdmin = true;
-      }
-    } catch {}
-  }
-  if (!isAdmin) redirect("/admin/lock");
+  // Vérification admin + déverrouillage côté serveur
+  const { isAdmin, isSuperAdmin, userEmail } = await checkAdminSession();
+  if (!isAdmin) redirect("/");
+  const unlocked = await isAdminUnlocked();
+  if (!unlocked) redirect("/admin/lock");
 
   const settings = await getMaintenanceSettings();
   const saved = searchParams?.saved === "1";
@@ -49,8 +30,8 @@ export default async function MaintenancePage({
   return (
     <div className="space-y-6">
       <AdminNavbar
-        userEmail={testUser ?? "admin"}
-        isSuperAdmin
+        userEmail={userEmail || "admin"}
+        isSuperAdmin={isSuperAdmin}
         pendingWithdrawalsCount={0}
         pendingProductsCount={0}
       />

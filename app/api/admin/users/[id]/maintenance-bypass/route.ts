@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
 import { verifyAdminOrigin } from "@/lib/security/csrf";
 import {
   addMaintenanceBypass,
@@ -7,27 +7,9 @@ import {
 } from "@/lib/data/maintenance-store";
 
 async function requireAdmin() {
-  const cookieStore = await cookies();
-  const adminUnlocked = cookieStore.get("vita_admin_unlocked")?.value;
-  const testRole = cookieStore.get("vita_test_role")?.value;
-  const testUser = cookieStore.get("vita_test_user")?.value;
-  const sessionUser = cookieStore.get("vita_session_user")?.value;
-
-  if (adminUnlocked) return true;
-  if (testRole === "admin") return true;
-  if (testUser?.toLowerCase() === "espoir") return true;
-  if (sessionUser) {
-    try {
-      const parsed = JSON.parse(decodeURIComponent(sessionUser));
-      if (
-        parsed?.role === "admin" ||
-        parsed?.username?.toLowerCase() === "espoir" ||
-        parsed?.email === "adayiespoir60@gmail.com"
-      )
-        return true;
-    } catch {}
-  }
-  return false;
+  const { isAdmin } = await checkAdminSession();
+  const unlocked = await isAdminUnlocked();
+  return isAdmin && unlocked;
 }
 
 // POST /api/admin/users/[id]/maintenance-bypass
