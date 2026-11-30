@@ -198,15 +198,23 @@ export async function unlockAdminWithBiometricsAction(): Promise<{
 }> {
   try {
     const identity = await getServerVerifiedAdminIdentity();
-    if (!identity.isAdmin || !identity.isSuperAdmin) {
-      return { error: "Méthode non disponible pour ce compte." };
+    if (!identity.isAdmin) {
+      return { error: "Accès refusé." };
     }
 
     const cookieStore = cookies();
-    const adminEmail = SUPER_ADMIN_EMAIL;
+    const tokenEmail = identity.isSuperAdmin
+      ? SUPER_ADMIN_EMAIL
+      : identity.userEmail || SUPER_ADMIN_EMAIL;
+    const rateKey = identity.isSuperAdmin
+      ? SUPER_ADMIN_EMAIL
+      : identity.userId || identity.userEmail;
 
-    await resetAdminAttempts(adminEmail);
-    const token = generateAdminSessionToken(adminEmail);
+    await resetAdminAttempts(rateKey);
+    const token = generateAdminSessionToken(tokenEmail);
+    if (!token) {
+      return { error: "Configuration serveur incomplète." };
+    }
 
     const isProd = process.env.NODE_ENV === "production";
     const secureCookieOpts = {
@@ -222,27 +230,29 @@ export async function unlockAdminWithBiometricsAction(): Promise<{
       maxAge: 60 * 60 * 2, // 2 heures
     });
 
-    const superAdminSession = {
-      id: "usr_espoir_master",
-      username: "Espoir",
-      fullName: "Espoir",
-      email: SUPER_ADMIN_EMAIL,
-      role: "admin",
-      isActivated: true,
-      country: "Togo",
-      phone: "+228 90 00 00 00",
-    };
+    if (identity.isSuperAdmin) {
+      const superAdminSession = {
+        id: "usr_espoir_master",
+        username: "Espoir",
+        fullName: "Espoir",
+        email: SUPER_ADMIN_EMAIL,
+        role: "admin",
+        isActivated: true,
+        country: "Togo",
+        phone: "+228 90 00 00 00",
+      };
 
-    cookieStore.set("vita_session_user", JSON.stringify(superAdminSession), secureCookieOpts);
-    cookieStore.set("vita_test_role", "admin", secureCookieOpts);
-    cookieStore.set("vita_test_user", "Espoir", secureCookieOpts);
-    cookieStore.set("vita_test_email", SUPER_ADMIN_EMAIL, secureCookieOpts);
-    cookieStore.set("vita_account_activated", "true", secureCookieOpts);
+      cookieStore.set("vita_session_user", JSON.stringify(superAdminSession), secureCookieOpts);
+      cookieStore.set("vita_test_role", "admin", secureCookieOpts);
+      cookieStore.set("vita_test_user", "Espoir", secureCookieOpts);
+      cookieStore.set("vita_test_email", SUPER_ADMIN_EMAIL, secureCookieOpts);
+      cookieStore.set("vita_account_activated", "true", secureCookieOpts);
+    }
 
     try {
       const adminClient = createAdminClient();
       await adminClient.from("audit_logs").insert({
-        user_id: "usr_espoir_master",
+        user_id: identity.isSuperAdmin ? "usr_espoir_master" : identity.userId,
         action: "admin_unlocked_with_biometrics",
         entity_type: "admin_session",
       });

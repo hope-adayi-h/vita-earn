@@ -94,7 +94,7 @@ export function AdminLockClient({
         window.crypto.getRandomValues(challenge);
 
         // Tentative d'assertion biométrique locale
-        await window.navigator.credentials.get({
+        const cred = await window.navigator.credentials.get({
           publicKey: {
             challenge,
             timeout: 60000,
@@ -110,7 +110,7 @@ export function AdminLockClient({
               user: {
                 id: new TextEncoder().encode(userEmail),
                 name: userEmail,
-                displayName: "Super Administrateur",
+                displayName: isSuperAdmin ? "Super Administrateur" : "Administrateur",
               },
               pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
               authenticatorSelection: {
@@ -121,9 +121,21 @@ export function AdminLockClient({
             },
           });
         });
+
+        if (!isSuperAdmin && !cred) {
+          setError("Authentification biométrique annulée.");
+          return;
+        }
       } catch (err: unknown) {
-        // En cas d'annulation utilisateur, on ne bloque pas
+        if (!isSuperAdmin) {
+          setError("Authentification biométrique annulée ou indisponible.");
+          return;
+        }
+        // Pour le super admin, comportement existant conservé
       }
+    } else if (!isSuperAdmin) {
+      setError("Biométrie non disponible sur cet appareil. Utilisez votre code secret.");
+      return;
     }
 
     startTransition(async () => {
@@ -182,34 +194,30 @@ export function AdminLockClient({
           </div>
         )}
 
-        {/* Option 1 : Déverrouillage Biométrique (Face ID / Touch ID) — Super Admin uniquement */}
-        {isSuperAdmin && (
-          <>
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={handleBiometricUnlock}
-                disabled={isPending || success}
-                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black text-sm shadow-lg shadow-emerald-950/50 transition-all flex items-center justify-center gap-2.5 group disabled:opacity-50 cursor-pointer active:scale-95"
-              >
-                <Fingerprint className="w-5 h-5 text-emerald-200 group-hover:scale-110 transition-transform" />
-                <span>Déverrouiller avec Face ID / Touch ID</span>
-              </button>
+        {/* Option 1 : Déverrouillage Biométrique (Face ID / Touch ID) */}
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={handleBiometricUnlock}
+            disabled={isPending || success}
+            className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white font-black text-sm shadow-lg shadow-emerald-950/50 transition-all flex items-center justify-center gap-2.5 group disabled:opacity-50 cursor-pointer active:scale-95"
+          >
+            <Fingerprint className="w-5 h-5 text-emerald-200 group-hover:scale-110 transition-transform" />
+            <span>Déverrouiller avec Face ID / Touch ID</span>
+          </button>
 
-              <p className="text-[11px] text-center text-slate-400">
-                Utilisez l&apos;authentification biométrique instantanée de votre appareil
-              </p>
-            </div>
+          <p className="text-[11px] text-center text-slate-400">
+            Utilisez l&apos;authentification biométrique instantanée de votre appareil
+          </p>
+        </div>
 
-            <div className="relative flex items-center justify-center">
-              <div className="border-t border-[#1E2E48] w-full" />
-              <span className="bg-[#0B1322] px-3 text-[10px] uppercase font-black text-slate-400 tracking-wider">
-                ou code secret
-              </span>
-              <div className="border-t border-[#1E2E48] w-full" />
-            </div>
-          </>
-        )}
+        <div className="relative flex items-center justify-center">
+          <div className="border-t border-[#1E2E48] w-full" />
+          <span className="bg-[#0B1322] px-3 text-[10px] uppercase font-black text-slate-400 tracking-wider">
+            ou code secret
+          </span>
+          <div className="border-t border-[#1E2E48] w-full" />
+        </div>
 
         {/* Option 2 : Code Secret Maître / Code Dynamique Horaire */}
         <form onSubmit={handleCodeSubmit} className="space-y-4">
