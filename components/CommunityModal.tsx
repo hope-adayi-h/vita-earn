@@ -1,6 +1,19 @@
 "use client";
 
-import { X, MessageSquare, ExternalLink, Send, Users, ShieldCheck } from "lucide-react";
+import { useState, useEffect } from "react";
+import {
+  X,
+  MessageSquare,
+  ExternalLink,
+  Send,
+  Users,
+  ShieldCheck,
+  GraduationCap,
+} from "lucide-react";
+import {
+  getCommunitySettingsAction,
+  type CommunitySettings,
+} from "@/lib/actions/support";
 
 interface CommunityModalProps {
   isOpen: boolean;
@@ -8,6 +21,20 @@ interface CommunityModalProps {
 }
 
 export function CommunityModal({ isOpen, onClose }: CommunityModalProps) {
+  const [links, setLinks] = useState<CommunitySettings>({
+    whatsappChannelUrl: "https://whatsapp.com/channel/0029Vaexample",
+    telegramChannelUrl: "https://t.me/vitaearn_officiel",
+    formationsCommunityUrl: "https://chat.whatsapp.com/example",
+  });
+
+  useEffect(() => {
+    if (isOpen) {
+      getCommunitySettingsAction().then((res) => {
+        if (res) setLinks(res);
+      });
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
@@ -29,7 +56,7 @@ export function CommunityModal({ isOpen, onClose }: CommunityModalProps) {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold">Centre Communautaire</h2>
-              <p className="text-xs text-white/80">Canaux officiels WhatsApp & Telegram</p>
+              <p className="text-xs text-white/80">Canaux officiels & Accompagnement Formations</p>
             </div>
           </div>
           <button
@@ -47,7 +74,7 @@ export function CommunityModal({ isOpen, onClose }: CommunityModalProps) {
           <div className="p-3.5 bg-vita-surface rounded-xl border border-vita-border/80 flex items-start gap-3">
             <ShieldCheck className="w-5 h-5 text-vita-medium shrink-0 mt-0.5" />
             <p className="text-xs text-vita-text leading-relaxed">
-              Rejoignez nos canaux officiels pour suivre les annonces importantes, les preuves de retrait en direct, les sessions de formation et les tutoriels de gains.
+              Rejoignez nos canaux officiels pour suivre les annonces importantes, les preuves de retrait en direct, et poser vos questions sur les formations.
             </p>
           </div>
 
@@ -68,15 +95,21 @@ export function CommunityModal({ isOpen, onClose }: CommunityModalProps) {
                   Officiel
                 </span>
               </div>
-              <a
-                href="https://whatsapp.com/channel/0029Vaexample"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors"
-              >
-                <span>Rejoindre la Chaîne WhatsApp</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {links.whatsappChannelUrl ? (
+                <a
+                  href={links.whatsappChannelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors"
+                >
+                  <span>Rejoindre la Chaîne WhatsApp</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span className="w-full mt-2 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gray-200 text-gray-500 font-bold text-xs cursor-not-allowed">
+                  Lien bientôt disponible
+                </span>
+              )}
             </div>
 
             {/* 2. Canal Telegram */}
@@ -95,35 +128,54 @@ export function CommunityModal({ isOpen, onClose }: CommunityModalProps) {
                   Actif 24/7
                 </span>
               </div>
-              <a
-                href="https://t.me/vitaearn_officiel"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-colors"
-              >
-                <span>Rejoindre le Canal Telegram</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              {links.telegramChannelUrl ? (
+                <a
+                  href={links.telegramChannelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-xs transition-colors"
+                >
+                  <span>Rejoindre le Canal Telegram</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span className="w-full mt-2 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gray-200 text-gray-500 font-bold text-xs cursor-not-allowed">
+                  Lien bientôt disponible
+                </span>
+              )}
             </div>
 
-            {/* 3. Groupe d'entraide */}
-            <div className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Users className="w-4 h-4 text-vita-deep" />
-                <div>
-                  <div className="text-xs font-bold text-gray-800">Groupe d'Entraide Membres</div>
-                  <div className="text-[10px] text-gray-500">Posez vos questions aux leaders</div>
+            {/* 3. Communauté d'Accompagnement des Formations */}
+            <div className="p-4 rounded-xl border border-purple-200 bg-purple-50/50 hover:bg-purple-50 transition-colors">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <GraduationCap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-900">Communauté Accompagnement Formations</h3>
+                    <p className="text-[11px] text-gray-600">Posez vos questions concernant les formations du site</p>
+                  </div>
                 </div>
+                <span className="text-[10px] font-bold text-purple-800 bg-purple-100 px-2 py-0.5 rounded-full">
+                  Formations
+                </span>
               </div>
-              <a
-                href="https://chat.whatsapp.com/example"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-bold text-vita-deep hover:underline inline-flex items-center gap-1"
-              >
-                <span>Accéder</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
+              {links.formationsCommunityUrl ? (
+                <a
+                  href={links.formationsCommunityUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs transition-colors"
+                >
+                  <span>Rejoindre la Communauté Formations</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ) : (
+                <span className="w-full mt-2 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gray-200 text-gray-500 font-bold text-xs cursor-not-allowed">
+                  Lien bientôt disponible
+                </span>
+              )}
             </div>
           </div>
         </div>

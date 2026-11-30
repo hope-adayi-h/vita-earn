@@ -12,9 +12,11 @@ import {
   Share2,
   Headphones,
   Shield,
+  Users,
 } from "lucide-react";
 import { formatFCFA } from "@/lib/utils";
 import { updatePlatformSettingsAction } from "@/app/admin/actions";
+import { updateCommunitySettingsAction } from "@/lib/actions/support";
 
 interface ReglagesClientProps {
   initialSettings: {
@@ -28,6 +30,9 @@ interface ReglagesClientProps {
     whatsapp: string;
     telegram: string;
     email: string;
+    whatsappChannelUrl: string;
+    telegramChannelUrl: string;
+    formationsCommunityUrl: string;
   };
 }
 
@@ -41,6 +46,9 @@ export function ReglagesClient({ initialSettings }: ReglagesClientProps) {
   const [whatsapp, setWhatsapp] = useState(initialSettings.whatsapp);
   const [telegram, setTelegram] = useState(initialSettings.telegram);
   const [email, setEmail] = useState(initialSettings.email);
+  const [whatsappChannelUrl, setWhatsappChannelUrl] = useState(initialSettings.whatsappChannelUrl);
+  const [telegramChannelUrl, setTelegramChannelUrl] = useState(initialSettings.telegramChannelUrl);
+  const [formationsCommunityUrl, setFormationsCommunityUrl] = useState(initialSettings.formationsCommunityUrl);
 
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -87,6 +95,12 @@ export function ReglagesClient({ initialSettings }: ReglagesClientProps) {
           key: "support_contacts",
           value: { whatsapp, telegram, email },
           description: "Coordonnées officielles de support",
+        });
+
+        await updateCommunitySettingsAction({
+          whatsappChannelUrl,
+          telegramChannelUrl,
+          formationsCommunityUrl,
         });
 
         setMessage({
@@ -310,6 +324,64 @@ export function ReglagesClient({ initialSettings }: ReglagesClientProps) {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-emerald-950/20 border border-gray-200 dark:border-emerald-900/40 text-xs text-gray-900 dark:text-white"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Centre Communautaire (3 liens officiels) */}
+      <div className="bg-white dark:bg-[#131E17] border border-gray-100 dark:border-[#1E2E24] rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold">
+            <Users className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+              Centre Communautaire (Liens Officiels)
+            </h3>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Liens utilisés dans les 3 sections du Centre Communautaire côté utilisateur
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+              Lien Chaîne WhatsApp Officielle
+            </label>
+            <input
+              type="url"
+              value={whatsappChannelUrl}
+              onChange={(e) => setWhatsappChannelUrl(e.target.value)}
+              placeholder="https://whatsapp.com/channel/..."
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-emerald-950/20 border border-gray-200 dark:border-emerald-900/40 text-xs text-gray-900 dark:text-white"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+              Lien Canal Telegram Officiel
+            </label>
+            <input
+              type="url"
+              value={telegramChannelUrl}
+              onChange={(e) => setTelegramChannelUrl(e.target.value)}
+              placeholder="https://t.me/..."
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-emerald-950/20 border border-gray-200 dark:border-emerald-900/40 text-xs text-gray-900 dark:text-white"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+              Lien Communauté d&apos;Accompagnement des Formations
+            </label>
+            <input
+              type="url"
+              value={formationsCommunityUrl}
+              onChange={(e) => setFormationsCommunityUrl(e.target.value)}
+              placeholder="https://chat.whatsapp.com/... ou https://t.me/..."
               className="w-full px-4 py-2.5 rounded-xl bg-gray-50 dark:bg-emerald-950/20 border border-gray-200 dark:border-emerald-900/40 text-xs text-gray-900 dark:text-white"
             />
           </div>

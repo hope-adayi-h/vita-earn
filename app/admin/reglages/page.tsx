@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdminUnlocked, checkAdminSession } from "@/lib/security/admin-lock";
-import { getSupportSettingsAction } from "@/lib/actions/support";
+import { getSupportSettingsAction, getCommunitySettingsAction } from "@/lib/actions/support";
 import { ReglagesClient } from "./ReglagesClient";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
 import { AdminCurrencyRatesCard } from "@/components/admin/AdminCurrencyRatesCard";
@@ -65,6 +65,7 @@ export default async function AdminReglagesPage() {
   }
 
   const support = await getSupportSettingsAction();
+  const community = await getCommunitySettingsAction();
   const currencyRates = await getAllCurrencyRates();
 
   return (
@@ -85,6 +86,9 @@ export default async function AdminReglagesPage() {
           whatsapp: "+228 90 00 00 00",
           telegram: support.telegram || "https://t.me/vitaearn_officiel",
           email: support.email || "contact@vitaearn.com",
+          whatsappChannelUrl: community.whatsappChannelUrl,
+          telegramChannelUrl: community.telegramChannelUrl,
+          formationsCommunityUrl: community.formationsCommunityUrl,
         }}
       />
       <AdminCurrencyRatesCard initialRates={currencyRates} />

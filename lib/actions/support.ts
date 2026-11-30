@@ -4,11 +4,36 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkAdminSession, isAdminUnlocked } from "@/lib/security/admin-lock";
 
 export interface SupportSettings {
   email: string;
   telegram: string;
   telegramUsername: string;
+}
+
+export interface CommunitySettings {
+  whatsappChannelUrl: string;
+  telegramChannelUrl: string;
+  formationsCommunityUrl: string;
+}
+
+const DEFAULT_COMMUNITY_SETTINGS: CommunitySettings = {
+  whatsappChannelUrl: "https://whatsapp.com/channel/0029Vaexample",
+  telegramChannelUrl: "https://t.me/vitaearn_officiel",
+  formationsCommunityUrl: "https://chat.whatsapp.com/example",
+};
+
+function sanitizeExternalUrl(raw?: string | null): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {}
+  return "";
 }
 
 const DEFAULT_SUPPORT_SETTINGS: SupportSettings = {
@@ -154,5 +179,114 @@ export async function sendSupportMessageAction(formData: {
   } catch (error) {
     console.error("Erreur envoi message support:", error);
     return { success: false, message: "Une erreur est survenue lors de l'envoi de votre message." };
+  }
+}
+
+/**
+ * Récupérer les 3 liens officiels du Centre Communautaire.
+ */
+export async function getCommunitySettingsAction(): Promise<CommunitySettings> {
+  try {
+    const isConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
+
+    const cookieStore = cookies();
+    const rawCookie = cookieStore.get("vita_community_links")?.value;
+    let fallback: CommunitySettings = DEFAULT_COMMUNITY_SETTINGS;
+    if (rawCookie) {
+      try {
+        const parsed = JSON.parse(rawCookie) as Partial<CommunitySettings>;
+        fallback = {
+          whatsappChannelUrl:
+            sanitizeExternalUrl(parsed.whatsappChannelUrl) || DEFAULT_COMMUNITY_SETTINGS.whatsappChannelUrl,
+          telegramChannelUrl:
+            sanitizeExternalUrl(parsed.telegramChannelUrl) || DEFAULT_COMMUNITY_SETTINGS.telegramChannelUrl,
+          formationsCommunityUrl:
+            sanitizeExternalUrl(parsed.formationsCommunityUrl) || DEFAULT_COMMUNITY_SETTINGS.formationsCommunityUrl,
+        };
+      } catch {}
+    }
+
+    if (!isConfigured) return fallback;
+
+    const adminClient = createAdminClient();
+    const { data } = await adminClient
+      .from("platform_settings")
+      .select("value")
+      .eq("key", "community_links")
+      .maybeSingle();
+
+    if (data?.value) {
+      const val = data.value as Partial<CommunitySettings>;
+      return {
+        whatsappChannelUrl:
+          sanitizeExternalUrl(val.whatsappChannelUrl) || fallback.whatsappChannelUrl,
+        telegramChannelUrl:
+          sanitizeExternalUrl(val.telegramChannelUrl) || fallback.telegramChannelUrl,
+        formationsCommunityUrl:
+          sanitizeExternalUrl(val.formationsCommunityUrl) || fallback.formationsCommunityUrl,
+      };
+    }
+
+    return fallback;
+  } catch {
+    return DEFAULT_COMMUNITY_SETTINGS;
+  }
+}
+
+/**
+ * Met à jour les 3 liens du Centre Communautaire (réservé à l'admin déverrouillé).
+ */
+export async function updateCommunitySettingsAction(input: Partial<CommunitySettings>): Promise<{
+  success: boolean;
+  message: string;
+  settings?: CommunitySettings;
+}> {
+  const { isAdmin } = await checkAdminSession();
+  const unlocked = await isAdminUnlocked();
+  if (!isAdmin || !unlocked) {
+    return { success: false, message: "Accès refusé." };
+  }
+
+  const updated: CommunitySettings = {
+    whatsappChannelUrl: sanitizeExternalUrl(input.whatsappChannelUrl),
+    telegramChannelUrl: sanitizeExternalUrl(input.telegramChannelUrl),
+    formationsCommunityUrl: sanitizeExternalUrl(input.formationsCommunityUrl),
+  };
+
+  try {
+    const cookieStore = cookies();
+    cookieStore.set("vita_community_links", JSON.stringify(updated), {
+      path: "/",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 31536000,
+    });
+
+    const isConfigured =
+      Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+      !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes("placeholder");
+
+    if (isConfigured) {
+      const adminClient = createAdminClient();
+      await adminClient.from("platform_settings").upsert(
+        {
+          key: "community_links",
+          value: updated,
+          description: "Liens officiels du Centre Communautaire (WhatsApp, Telegram, Formations)",
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" }
+      );
+    }
+
+    revalidatePath("/");
+    revalidatePath("/communaute");
+    revalidatePath("/admin/reglages");
+    return { success: true, message: "Liens communautaires mis à jour.", settings: updated };
+  } catch {
+    return { success: false, message: "Erreur lors de l'enregistrement des liens communautaires." };
   }
 }

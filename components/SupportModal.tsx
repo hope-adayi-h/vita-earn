@@ -9,10 +9,9 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
-  MessageSquare,
   Sparkles,
 } from "lucide-react";
-import { getSupportSettingsAction, sendSupportMessageAction, SupportSettings } from "@/lib/actions/support";
+import { getSupportSettingsAction, SupportSettings } from "@/lib/actions/support";
 
 interface SupportModalProps {
   isOpen: boolean;
@@ -21,7 +20,7 @@ interface SupportModalProps {
   userName?: string | null;
 }
 
-export function SupportModal({ isOpen, onClose, userEmail, userName }: SupportModalProps) {
+export function SupportModal({ isOpen, onClose }: SupportModalProps) {
   const [settings, setSettings] = useState<SupportSettings>({
     email: "support@vitaearn.com",
     telegram: "https://t.me/vitaearn_officiel",
@@ -29,23 +28,13 @@ export function SupportModal({ isOpen, onClose, userEmail, userName }: SupportMo
   });
   const [copiedEmail, setCopiedEmail] = useState(false);
 
-  // Formulaire d'envoi direct
-  const [name, setName] = useState(userName || "");
-  const [email, setEmail] = useState(userEmail || "");
-  const [message, setMessage] = useState("");
-  const [isSending, setIsSending] = useState(false);
-  const [feedback, setFeedback] = useState<{ success: boolean; message: string } | null>(null);
-
   useEffect(() => {
     if (isOpen) {
       getSupportSettingsAction().then((s) => {
         if (s) setSettings(s);
       });
-      if (userName && !name) setName(userName);
-      if (userEmail && !email) setEmail(userEmail);
-      setFeedback(null);
     }
-  }, [isOpen, userName, userEmail]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -54,26 +43,6 @@ export function SupportModal({ isOpen, onClose, userEmail, userName }: SupportMo
     navigator.clipboard.writeText(settings.email);
     setCopiedEmail(true);
     setTimeout(() => setCopiedEmail(false), 2000);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!message.trim() || isSending) return;
-
-    setIsSending(true);
-    setFeedback(null);
-
-    const res = await sendSupportMessageAction({
-      name: name.trim() || "Utilisateur Vita Earn",
-      email: email.trim() || "utilisateur@vitaearn.com",
-      message: message.trim(),
-    });
-
-    setIsSending(false);
-    setFeedback(res);
-    if (res.success) {
-      setMessage("");
-    }
   };
 
   return (
@@ -112,9 +81,8 @@ export function SupportModal({ isOpen, onClose, userEmail, userName }: SupportMo
           </button>
         </div>
 
-        {/* Corps scrollable */}
+        {/* Corps */}
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          {/* 1. Canaux officiels directs */}
           <div>
             <p className="text-[11px] font-bold text-gray-400 dark:text-gray-400 uppercase tracking-wider mb-2.5">
               Canaux Officiels Directs
@@ -185,93 +153,6 @@ export function SupportModal({ isOpen, onClose, userEmail, userName }: SupportMo
                 </a>
               </div>
             </div>
-          </div>
-
-          {/* 2. Formulaire d'envoi de message direct */}
-          <div className="pt-2 border-t border-gray-100 dark:border-[#1E2E24]">
-            <div className="flex items-center gap-2 mb-3">
-              <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                Laisser un message direct à l&apos;administrateur
-              </p>
-            </div>
-
-            {feedback && (
-              <div
-                className={`p-3 rounded-2xl text-xs font-semibold mb-3 flex items-start gap-2.5 ${
-                  feedback.success
-                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                    : "bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800"
-                }`}
-              >
-                {feedback.success ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                ) : (
-                  <X className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                )}
-                <span>{feedback.message}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
-                    Votre Nom
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Nom ou pseudo"
-                    className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-[#17241C] border border-gray-200 dark:border-[#1E2E24] rounded-xl text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
-                    Votre Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="email@exemple.com"
-                    className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-[#17241C] border border-gray-200 dark:border-[#1E2E24] rounded-xl text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
-                  Votre Message
-                </label>
-                <textarea
-                  required
-                  rows={3}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Décrivez votre question, un problème de transaction ou une suggestion..."
-                  className="w-full px-3 py-2 text-xs bg-gray-50 dark:bg-[#17241C] border border-gray-200 dark:border-[#1E2E24] rounded-xl text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-emerald-500 resize-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSending}
-                className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
-              >
-                {isSending ? (
-                  <span>Envoi en cours...</span>
-                ) : (
-                  <>
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Envoyer le message au support</span>
-                  </>
-                )}
-              </button>
-            </form>
           </div>
         </div>
 
