@@ -396,7 +396,12 @@ export function ProduitsClient({
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-lg font-black text-emerald-700 dark:text-emerald-300">
-            {formatFCFA(settings.totalExtraRevenue)}
+            {formatFCFA(
+              Math.max(
+                settings.totalExtraRevenue || 0,
+                quotaSellers.reduce((sum, s) => sum + (s.paidAmountFcfa || 0), 0)
+              )
+            )}
           </div>
         </div>
       </div>
