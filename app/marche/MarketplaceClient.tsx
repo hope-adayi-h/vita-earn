@@ -542,20 +542,20 @@ export function MarketplaceClient({
                     )}
                   </div>
 
-                  <div className="space-y-2">
-                    {/* Prix et Contact Vendeur Direct */}
-                    <div className="pt-2 border-t border-vita-border/60 flex items-center justify-between gap-1.5">
-                      <div className="min-w-0">
-                        <span className="block text-[9px] sm:text-[10px] uppercase font-bold text-vita-muted">
+                  <div className="space-y-1.5">
+                    {/* Prix bien visible en rouge bordeaux + boutons compacts */}
+                    <div className="pt-2 border-t border-vita-border/60 flex flex-col gap-1.5">
+                      <div className="flex items-baseline justify-between gap-1">
+                        <span className="text-[9px] sm:text-[10px] uppercase font-bold text-vita-muted">
                           Prix
                         </span>
-                        <span className="text-sm sm:text-base font-black text-emerald-700 truncate block">
+                        <span className="text-sm sm:text-base font-black text-[#800020] leading-tight">
                           {formatFCFA(prod.price)}
                         </span>
                       </div>
 
-                      {/* Boutons d'interaction */}
-                      <div className="flex items-center gap-1 shrink-0">
+                      {/* Boutons d'interaction compacts */}
+                      <div className="flex items-center justify-end gap-1">
                         {isActivated && <ProductShareActions productId={prod.id} compact />}
                         {isActivated && prod.sellerPhone && (
                           <a
@@ -566,17 +566,17 @@ export function MarketplaceClient({
                             )}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 sm:px-2 sm:py-1.5 rounded-lg sm:rounded-xl bg-[#25D366] hover:bg-[#1EBE5B] text-white text-xs font-bold transition-all flex items-center gap-1 shadow-xs"
+                            className="px-1.5 py-1 rounded-lg bg-[#25D366] hover:bg-[#1EBE5B] text-white text-[10px] font-bold transition-all flex items-center justify-center shadow-xs"
                             title="Contacter sur WhatsApp"
                           >
-                            <WhatsAppLogo className="w-3.5 h-3.5" />
+                            <WhatsAppLogo className="w-3 h-3" />
                           </a>
                         )}
 
                         <button
                           type="button"
                           onClick={() => handleOpenProduct(prod)}
-                          className="px-2.5 py-1.5 rounded-lg sm:rounded-xl bg-vita-deep hover:bg-vita-medium text-white text-[11px] sm:text-xs font-bold transition-all shadow-xs cursor-pointer"
+                          className="px-2 py-1 rounded-lg bg-vita-deep hover:bg-vita-medium text-white text-[10px] sm:text-[11px] font-bold transition-all shadow-xs cursor-pointer"
                         >
                           Détails
                         </button>
@@ -602,12 +602,12 @@ export function MarketplaceClient({
                         onClick={(e) => handleToggleLike(prod.id, e)}
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
                           isLiked
-                            ? "bg-rose-500 text-white"
-                            : "bg-vita-surface text-vita-text hover:bg-rose-50 hover:text-rose-600"
+                            ? "bg-red-600 text-white shadow-xs"
+                            : "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
                         }`}
                         title="Aimer cet article"
                       >
-                        <Heart className={`w-3 h-3 ${isLiked ? "fill-current" : ""}`} />
+                        <Heart className={`w-3 h-3 ${isLiked ? "fill-current" : "fill-red-500 text-red-600"}`} />
                         <span className="tabular-nums">{likesCount}</span>
                       </button>
                     </div>
@@ -655,7 +655,7 @@ export function MarketplaceClient({
                 <h2 className="text-xl font-black text-vita-deep leading-snug">
                   {selectedProduct.title}
                 </h2>
-                <div className="text-2xl font-black text-emerald-700 mt-1">
+                <div className="text-2xl font-black text-[#800020] mt-1">
                   {formatFCFA(selectedProduct.price)}
                 </div>
               </div>
@@ -675,13 +675,13 @@ export function MarketplaceClient({
                   onClick={() => handleToggleLike(selectedProduct.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                     likedIds.has(selectedProduct.id)
-                      ? "bg-rose-500 text-white shadow-xs"
-                      : "bg-white text-vita-deep border border-vita-border hover:border-rose-300 hover:text-rose-600"
+                      ? "bg-red-600 text-white shadow-xs"
+                      : "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
                   }`}
                 >
                   <Heart
                     className={`w-3.5 h-3.5 ${
-                      likedIds.has(selectedProduct.id) ? "fill-current" : ""
+                      likedIds.has(selectedProduct.id) ? "fill-current" : "fill-red-500 text-red-600"
                     }`}
                   />
                   <span className="tabular-nums">{selectedProduct.likesCount || 0} j&apos;aime</span>

@@ -103,11 +103,11 @@ export function ProductEngagementBar({
         onClick={handleToggleLike}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
           isLiked
-            ? "bg-rose-500 text-white shadow-xs"
-            : "bg-white text-[#14201A] border border-slate-200 hover:border-rose-300 hover:text-rose-600"
+            ? "bg-red-600 text-white shadow-xs"
+            : "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100"
         }`}
       >
-        <Heart className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : ""}`} />
+        <Heart className={`w-3.5 h-3.5 ${isLiked ? "fill-current" : "fill-red-500 text-red-600"}`} />
         <span>{likesCount}</span>
       </button>
     </div>
