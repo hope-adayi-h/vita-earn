@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import {
   Menu,
@@ -61,11 +61,30 @@ interface NavbarProps {
     isActivated?: boolean;
     role?: string;
   } | null;
+  canAccessSecretAdmin?: boolean;
 }
 
-export function Navbar({ user }: NavbarProps) {
+export function Navbar({ user, canAccessSecretAdmin = false }: NavbarProps) {
   const rawPathname = usePathname();
   const pathname = rawPathname || "";
+  const router = useRouter();
+  const secretClicksRef = useRef(0);
+  const secretTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSecretVersionTap = () => {
+    if (!canAccessSecretAdmin) return;
+    secretClicksRef.current += 1;
+    if (secretTimerRef.current) clearTimeout(secretTimerRef.current);
+    if (secretClicksRef.current >= 3) {
+      secretClicksRef.current = 0;
+      closeSidebar();
+      router.push("/admin/lock");
+      return;
+    }
+    secretTimerRef.current = setTimeout(() => {
+      secretClicksRef.current = 0;
+    }, 3000);
+  };
 
   const { language, setLanguage, theme, toggleTheme, avatar, setAvatar, t } = useApp();
 
@@ -266,7 +285,11 @@ export function Navbar({ user }: NavbarProps) {
     { label: t("nav.profile"), href: "/profil", icon: User },
   ];
 
-  const isAdminUser = activeUser?.role === "admin" || activeUser?.email === "adayiespoir60@gmail.com";
+  // Seul le Super Admin voit les badges/liens visibles "Administration".
+  // Les admins secondaires restent totalement discrets (aucun badge ni lien visible).
+  const isAdminUser =
+    activeUser?.email?.toLowerCase() === "adayiespoir60@gmail.com" ||
+    activeUser?.name?.toLowerCase() === "espoir";
 
   if (isAdminUser) {
     navLinks.push({ label: t("nav.admin") || "Administration", href: "/admin", icon: ShieldCheck });
@@ -911,9 +934,9 @@ export function Navbar({ user }: NavbarProps) {
           </div>
         </div>
 
-        {/* Pied du tiroir : Déconnexion */}
+        {/* Pied du tiroir : Déconnexion + Entrée secrète uniquement si admin confirmé côté serveur */}
         {isLoggedIn && (
-          <div className="p-3 border-t border-vita-border dark:border-[#1E2E24] bg-gray-50/80 dark:bg-[#0E1812]">
+          <div className="p-3 border-t border-vita-border dark:border-[#1E2E24] bg-gray-50/80 dark:bg-[#0E1812] flex items-center justify-between gap-2">
             <Link
               href="/auth/logout"
               prefetch={false}
@@ -923,6 +946,16 @@ export function Navbar({ user }: NavbarProps) {
               <LogOut className="w-4 h-4 shrink-0" />
               <span>{t("nav.logout")}</span>
             </Link>
+            {canAccessSecretAdmin && (
+              <span
+                role="button"
+                tabIndex={-1}
+                onClick={handleSecretVersionTap}
+                className="text-[10px] text-gray-300/70 dark:text-gray-700 select-none px-2 py-1 cursor-default"
+              >
+                v2.4
+              </span>
+            )}
           </div>
         )}
       </aside>
