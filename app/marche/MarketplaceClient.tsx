@@ -26,9 +26,14 @@ import { ProductShareActions } from "./[id]/ProductShareActions";
 interface MarketplaceClientProps {
   initialProducts: StoredProduct[];
   isActivated: boolean;
+  isLoggedIn?: boolean;
 }
 
-export function MarketplaceClient({ initialProducts, isActivated }: MarketplaceClientProps) {
+export function MarketplaceClient({
+  initialProducts,
+  isActivated,
+  isLoggedIn = false,
+}: MarketplaceClientProps) {
   const { formatMoney: formatFCFA } = useCurrency();
   const [products] = useState<StoredProduct[]>(initialProducts);
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,7 +116,7 @@ export function MarketplaceClient({ initialProducts, isActivated }: MarketplaceC
                   </span>
                 </div>
                 <Link
-                  href="/activation"
+                  href={isLoggedIn ? "/activation" : "/auth/register"}
                   className="touch-target px-5 py-2.5 rounded-xl bg-vita-bright hover:bg-white text-vita-deep font-extrabold text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 shrink-0"
                 >
                   <Zap className="w-4 h-4" />

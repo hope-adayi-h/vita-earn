@@ -28,16 +28,23 @@ export default async function MarchePage() {
   const adminUnlocked = cookieStore.get("vita_admin_unlocked")?.value;
   const isActivatedCookie = cookieStore.get("vita_account_activated")?.value === "true";
 
+  let isLoggedIn = Boolean(
+    sessionUser ||
+      adminUnlocked ||
+      cookieStore.get("vita_test_user")?.value ||
+      cookieStore.get("vita_test_email")?.value
+  );
   let isActivated = Boolean(isActivatedCookie || adminUnlocked || sessionUser?.isActivated);
 
   // Vérification Supabase Auth si disponible
-  if (!isActivated) {
+  if (!isActivated || !isLoggedIn) {
     try {
       const supabase = createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();
       if (user) {
+        isLoggedIn = true;
         const { data: profile } = await supabase
           .from("profiles")
           .select("is_activated")
@@ -64,5 +71,11 @@ export default async function MarchePage() {
         digitalLink: undefined,
       }));
 
-  return <MarketplaceClient initialProducts={products} isActivated={isActivated} />;
+  return (
+    <MarketplaceClient
+      initialProducts={products}
+      isActivated={isActivated}
+      isLoggedIn={isLoggedIn}
+    />
+  );
 }
