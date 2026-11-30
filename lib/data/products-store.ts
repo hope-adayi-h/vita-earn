@@ -54,6 +54,7 @@ export interface SellerQuotaGrant {
   sellerUsername: string;
   sellerPhone: string;
   extraSlotsGranted: number;
+  paidAmountFcfa?: number;
   isUnlimited: boolean;
   dismissed?: boolean;
   updatedAt: string;
@@ -68,7 +69,9 @@ export interface SellerQuotaSummary {
   publishedCount: number;
   baseFreeLimit: number;
   extraSlotsGranted: number;
+  paidAmountFcfa: number;
   totalLimit: number;
+  remainingSlots: number;
   isUnlimited: boolean;
   isBlocked: boolean;
   updatedAt?: string;
@@ -535,6 +538,7 @@ export async function getSellersAtQuotaSummary(): Promise<SellerQuotaSummary[]> 
     const isUnlimited = Boolean(grant?.isUnlimited);
     const extraSlotsGranted = grant?.extraSlotsGranted || 0;
     const totalLimit = isUnlimited ? 999999 : settings.freeProductsLimit + extraSlotsGranted;
+    const remainingSlots = isUnlimited ? 999999 : Math.max(0, totalLimit - info.count);
 
     summaries.push({
       sellerKey: key,
@@ -544,7 +548,9 @@ export async function getSellersAtQuotaSummary(): Promise<SellerQuotaSummary[]> 
       publishedCount: info.count,
       baseFreeLimit: settings.freeProductsLimit,
       extraSlotsGranted,
+      paidAmountFcfa: grant?.paidAmountFcfa || 0,
       totalLimit,
+      remainingSlots,
       isUnlimited,
       isBlocked: !isUnlimited && info.count >= totalLimit,
       updatedAt: grant?.updatedAt,
@@ -563,6 +569,7 @@ export async function grantSellerExtraQuota(params: {
   sellerUsername: string;
   sellerPhone: string;
   extraSlotsGranted: number;
+  paidAmountFcfa?: number;
   isUnlimited: boolean;
   grantedBy: string;
 }): Promise<SellerQuotaSummary[]> {
@@ -582,6 +589,7 @@ export async function grantSellerExtraQuota(params: {
     sellerUsername: params.sellerUsername,
     sellerPhone: params.sellerPhone,
     extraSlotsGranted: params.isUnlimited ? 0 : Math.max(1, params.extraSlotsGranted),
+    paidAmountFcfa: Math.max(0, Number(params.paidAmountFcfa) || 0),
     isUnlimited: params.isUnlimited,
     dismissed: false,
     updatedAt: now,

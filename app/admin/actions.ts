@@ -709,6 +709,7 @@ export async function grantSellerQuotaAction(input: {
   sellerUsername: string;
   sellerPhone: string;
   extraSlotsGranted: number;
+  paidAmountFcfa?: number;
   isUnlimited: boolean;
 }): Promise<{ success?: boolean; sellers?: SellerQuotaSummary[]; error?: string }> {
   try {

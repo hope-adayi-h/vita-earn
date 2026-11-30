@@ -70,7 +70,8 @@ export function ProduitsClient({
 
   // Quota seller validation inline state
   const [validatingSellerKey, setValidatingSellerKey] = useState<string | null>(null);
-  const [grantExtraCount, setGrantExtraCount] = useState<number>(5);
+  const [grantExtraCount, setGrantExtraCount] = useState<number>(1);
+  const [grantPaidAmount, setGrantPaidAmount] = useState<number>(initialSettings.extraProductPrice || 1000);
   const [grantUnlimited, setGrantUnlimited] = useState<boolean>(false);
   const [deletingSellerKey, setDeletingSellerKey] = useState<string | null>(null);
 
@@ -163,6 +164,7 @@ export function ProduitsClient({
         sellerUsername: seller.sellerUsername,
         sellerPhone: seller.sellerPhone,
         extraSlotsGranted: grantUnlimited ? 0 : Math.max(1, Number(grantExtraCount) || 1),
+        paidAmountFcfa: Math.max(0, Number(grantPaidAmount) || 0),
         isUnlimited: grantUnlimited,
       });
 
@@ -450,7 +452,7 @@ export function ProduitsClient({
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-gray-500 flex items-center gap-3">
+                      <div className="text-xs text-gray-500 flex flex-wrap items-center gap-3">
                         {seller.sellerPhone && (
                           <span className="inline-flex items-center gap-1">
                             <Phone className="w-3 h-3" />
@@ -461,6 +463,15 @@ export function ProduitsClient({
                           Base gratuite : {seller.baseFreeLimit} • Bonus accordés :{" "}
                           {seller.isUnlimited ? "Illimité" : `+${seller.extraSlotsGranted}`}
                         </span>
+                        <span className="font-bold text-emerald-700">
+                          Restant à publier :{" "}
+                          {seller.isUnlimited ? "Illimité" : `${seller.remainingSlots} produit(s)`}
+                        </span>
+                        {seller.paidAmountFcfa > 0 && (
+                          <span className="font-bold text-slate-700">
+                            Montant payé : {formatFCFA(seller.paidAmountFcfa)}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -468,8 +479,13 @@ export function ProduitsClient({
                       <button
                         type="button"
                         onClick={() => {
+                          const defaultCount = seller.extraSlotsGranted > 0 ? seller.extraSlotsGranted : 1;
+                          const unitPrice = settings.extraProductPrice || 1000;
                           setValidatingSellerKey(isValidatingThis ? null : seller.sellerKey);
-                          setGrantExtraCount(seller.extraSlotsGranted > 0 ? seller.extraSlotsGranted : 5);
+                          setGrantExtraCount(defaultCount);
+                          setGrantPaidAmount(
+                            seller.paidAmountFcfa > 0 ? seller.paidAmountFcfa : defaultCount * unitPrice
+                          );
                           setGrantUnlimited(seller.isUnlimited);
                           setDeletingSellerKey(null);
                         }}
@@ -533,18 +549,51 @@ export function ProduitsClient({
                       </div>
 
                       {!grantUnlimited && (
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs font-bold text-emerald-950">
-                            Articles supplémentaires :
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={500}
-                            value={grantExtraCount}
-                            onChange={(e) => setGrantExtraCount(Number(e.target.value))}
-                            className="w-24 px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-gray-900"
-                          />
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-bold text-emerald-950">
+                              Montant payé (FCFA) :
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              step={100}
+                              value={grantPaidAmount}
+                              onChange={(e) => {
+                                const paid = Math.max(0, Number(e.target.value) || 0);
+                                const unitPrice = settings.extraProductPrice || 1000;
+                                setGrantPaidAmount(paid);
+                                if (paid > 0 && unitPrice > 0) {
+                                  setGrantExtraCount(Math.max(1, Math.floor(paid / unitPrice)));
+                                }
+                              }}
+                              className="w-28 px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-gray-900"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-bold text-emerald-950">
+                              Produits accordés :
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={grantExtraCount}
+                              onChange={(e) => {
+                                const count = Math.max(1, Number(e.target.value) || 1);
+                                const unitPrice = settings.extraProductPrice || 1000;
+                                setGrantExtraCount(count);
+                                setGrantPaidAmount(count * unitPrice);
+                              }}
+                              className="w-20 px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs font-black text-gray-900"
+                            />
+                          </div>
+
+                          <span className="text-[11px] font-bold text-emerald-800">
+                            Restant après validation :{" "}
+                            {Math.max(0, seller.baseFreeLimit + grantExtraCount - seller.publishedCount)} produit(s)
+                          </span>
                         </div>
                       )}
 
