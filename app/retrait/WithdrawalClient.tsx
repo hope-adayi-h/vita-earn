@@ -194,7 +194,24 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
     setErrorMsg("");
   };
 
-  const numAmount = typeof amount === "number" ? amount : 0;
+  const localInputNum = typeof amount === "number" && Number.isFinite(amount) ? amount : 0;
+  const factor = Math.pow(10, rateInfo.decimals || 0);
+  const minWithdrawal = 4500;
+  const minLocalDisplay =
+    rateInfo.rateFromFcfa === 1
+      ? minWithdrawal
+      : Math.ceil(minWithdrawal * rateInfo.rateFromFcfa * factor) / factor;
+  const maxLocalDisplay =
+    rateInfo.rateFromFcfa === 1
+      ? availableBalance
+      : Math.floor(availableBalance * rateInfo.rateFromFcfa * factor) / factor;
+
+  // Conversion en FCFA pour l'aperçu (le serveur recalculera avec le taux officiel)
+  const numAmount =
+    rateInfo.rateFromFcfa === 1
+      ? Math.round(localInputNum)
+      : Math.round(localInputNum / (rateInfo.rateFromFcfa || 1));
+
   const withdrawalFee = 500; // Frais de retrait fixes : 500 FCFA pour tous les montants
   const netAmountCalculated = Math.max(0, numAmount - withdrawalFee);
 
@@ -207,8 +224,7 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
       return;
     }
 
-    const minWithdrawal = 4500;
-    if (!numAmount || numAmount < minWithdrawal) {
+    if (!localInputNum || numAmount < minWithdrawal) {
       setErrorMsg(`Le montant minimum de retrait est de ${formatFCFA(minWithdrawal)}.`);
       return;
     }
@@ -226,7 +242,8 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
           : operator;
 
       const formData = new FormData();
-      formData.set("amount", numAmount.toString());
+      formData.set("amount", localInputNum.toString());
+      formData.set("currencyMode", "local");
       formData.set("operator", fullOperatorLabel);
       formData.set("withdrawalType", currentTypeKey);
       formData.set("phone", registeredPhone);
@@ -408,11 +425,20 @@ export function WithdrawalClient({ initialData }: WithdrawalClientProps) {
               <input
                 id="amount"
                 type="number"
-                min={4500}
-                max={availableBalance > 0 ? availableBalance : undefined}
+                step={rateInfo.decimals > 0 ? (1 / factor).toString() : "1"}
+                min={minLocalDisplay}
+                max={availableBalance > 0 ? maxLocalDisplay : undefined}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value ? parseInt(e.target.value, 10) : "")}
-                placeholder={`Entrer le montant (ex: ${formatConvertedNumber(4500, rateInfo)})`}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) {
+                    setAmount("");
+                  } else {
+                    const parsed = rateInfo.decimals > 0 ? parseFloat(val) : parseInt(val, 10);
+                    setAmount(Number.isFinite(parsed) ? parsed : "");
+                  }
+                }}
+                placeholder={`Entrer le montant (ex: ${minLocalDisplay})`}
                 required
                 className="w-full touch-target px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-[#1E2E24] bg-white dark:bg-[#17241C] text-sm font-bold text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-[#16A34A]"
               />

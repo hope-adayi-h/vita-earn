@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkWithdrawalRateLimit } from "@/lib/security/rate-limit";
 import { saveStoredWithdrawal, getAllStoredWithdrawals } from "@/lib/data/withdrawals-store";
+import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
+import { formatDisplayCurrency } from "@/lib/currency";
 
 export interface WithdrawalRecord {
   id: string;
@@ -385,13 +387,20 @@ export async function submitWithdrawalAction(formData: FormData): Promise<{
   fee?: number;
 }> {
   const amountStr = formData.get("amount") as string;
+  const currencyMode = (formData.get("currencyMode") as string) || "fcfa";
   const operator = (formData.get("operator") as string) || "T-Money Togo (+228)";
 
-  const amount = parseInt(amountStr, 10);
+  const userRate = await getCurrentUserCurrencyRate();
+  const rawNumber = Number(amountStr);
+  const amount =
+    currencyMode === "local" && userRate.rateFromFcfa > 0 && userRate.rateFromFcfa !== 1
+      ? Math.round(rawNumber / userRate.rateFromFcfa)
+      : Math.round(rawNumber);
+
   const minWithdrawal = 4500;
-  if (isNaN(amount) || amount < minWithdrawal) {
+  if (isNaN(amount) || !Number.isFinite(rawNumber) || amount < minWithdrawal) {
     return {
-      error: `Le montant minimum de retrait est de ${minWithdrawal.toLocaleString("fr-FR")} FCFA.`,
+      error: `Le montant minimum de retrait est de ${formatDisplayCurrency(minWithdrawal, userRate)}.`,
     };
   }
 
