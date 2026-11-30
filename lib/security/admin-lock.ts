@@ -107,15 +107,35 @@ export function verifySecondaryAdminCode(inputCode: string): boolean {
 }
 
 /**
- * Vérifie si le déverrouillage est bloqué par trop de tentatives
+ * Vérifie si le déverrouillage est bloqué par trop de tentatives (Supabase + repli mémoire)
  */
-export function checkAdminLockRateLimit(ipOrId: string = "admin"): {
+export async function checkAdminLockRateLimit(ipOrId: string = "admin"): Promise<{
   allowed: boolean;
   lockedMinutesRemaining: number;
-} {
+}> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
   const now = Date.now();
-  const attempt = failedAttempts.get(ipOrId);
 
+  try {
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient
+      .from("admin_lock_attempts")
+      .select("locked_until")
+      .eq("identifier", key)
+      .maybeSingle();
+
+    if (!error && data?.locked_until) {
+      const lockedMs = new Date(data.locked_until).getTime();
+      if (!Number.isNaN(lockedMs) && lockedMs > now) {
+        return {
+          allowed: false,
+          lockedMinutesRemaining: Math.ceil((lockedMs - now) / 60000),
+        };
+      }
+    }
+  } catch {}
+
+  const attempt = failedAttempts.get(key);
   if (attempt && attempt.lockedUntil > now) {
     const remaining = Math.ceil((attempt.lockedUntil - now) / 60000);
     return { allowed: false, lockedMinutesRemaining: remaining };
@@ -125,27 +145,58 @@ export function checkAdminLockRateLimit(ipOrId: string = "admin"): {
 }
 
 /**
- * Enregistre un échec de code
+ * Enregistre un échec de code (5 échecs => blocage de 15 minutes)
  */
-export function registerFailedAdminAttempt(ipOrId: string = "admin") {
+export async function registerFailedAdminAttempt(ipOrId: string = "admin"): Promise<void> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
   const now = Date.now();
-  const attempt = failedAttempts.get(ipOrId) || { count: 0, lockedUntil: 0 };
-  attempt.count += 1;
 
-  if (attempt.count >= 4) {
-    // Verrouillage 15 minutes après 4 échecs
+  try {
+    const adminClient = createAdminClient();
+    const { data } = await adminClient
+      .from("admin_lock_attempts")
+      .select("attempts, locked_until")
+      .eq("identifier", key)
+      .maybeSingle();
+
+    const prevCount =
+      data?.locked_until && new Date(data.locked_until).getTime() <= now
+        ? 0
+        : Number(data?.attempts || 0);
+    const nextCount = prevCount + 1;
+    const isLocked = nextCount >= 5;
+
+    await adminClient.from("admin_lock_attempts").upsert(
+      {
+        identifier: key,
+        attempts: isLocked ? 0 : nextCount,
+        locked_until: isLocked ? new Date(now + 15 * 60 * 1000).toISOString() : null,
+        updated_at: new Date(now).toISOString(),
+      },
+      { onConflict: "identifier" }
+    );
+  } catch {}
+
+  const attempt = failedAttempts.get(key) || { count: 0, lockedUntil: 0 };
+  attempt.count += 1;
+  if (attempt.count >= 5) {
     attempt.lockedUntil = now + 15 * 60 * 1000;
     attempt.count = 0;
   }
-
-  failedAttempts.set(ipOrId, attempt);
+  failedAttempts.set(key, attempt);
 }
 
 /**
  * Réinitialise les échecs après succès
  */
-export function resetAdminAttempts(ipOrId: string = "admin") {
-  failedAttempts.delete(ipOrId);
+export async function resetAdminAttempts(ipOrId: string = "admin"): Promise<void> {
+  const key = (ipOrId || "admin").toLowerCase().trim();
+  failedAttempts.delete(key);
+
+  try {
+    const adminClient = createAdminClient();
+    await adminClient.from("admin_lock_attempts").delete().eq("identifier", key);
+  } catch {}
 }
 
 /**

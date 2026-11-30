@@ -112,7 +112,7 @@ export async function unlockAdminWithCodeAction(
     const rateKey = identity.userId || identity.userEmail || SUPER_ADMIN_EMAIL;
 
     // 1. Vérifier la limitation de débit anti-brute-force
-    const rateCheck = checkAdminLockRateLimit(rateKey);
+    const rateCheck = await checkAdminLockRateLimit(rateKey);
     if (!rateCheck.allowed) {
       return {
         error: `Accès temporairement bloqué. Réessayez dans ${rateCheck.lockedMinutesRemaining} minute(s).`,
@@ -125,14 +125,14 @@ export async function unlockAdminWithCodeAction(
       : verifySecondaryAdminCode(code);
 
     if (!isValid) {
-      registerFailedAdminAttempt(rateKey);
+      await registerFailedAdminAttempt(rateKey);
       return {
         error: "Code d'accès incorrect.",
       };
     }
 
     // 3. Le code est authentifié et valide : réinitialiser les tentatives
-    resetAdminAttempts(rateKey);
+    await resetAdminAttempts(rateKey);
     const tokenEmail = identity.userEmail || SUPER_ADMIN_EMAIL;
     const token = generateAdminSessionToken(tokenEmail);
 
@@ -204,7 +204,7 @@ export async function unlockAdminWithBiometricsAction(): Promise<{
     const cookieStore = cookies();
     const adminEmail = SUPER_ADMIN_EMAIL;
 
-    resetAdminAttempts(adminEmail);
+    await resetAdminAttempts(adminEmail);
     const token = generateAdminSessionToken(adminEmail);
 
     const isProd = process.env.NODE_ENV === "production";
