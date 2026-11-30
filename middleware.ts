@@ -357,10 +357,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // RÈGLE P0 : Sas de déverrouillage Administrateur obligatoire (Face ID / Code Secret)
-  // Le sas /admin/lock reste accessible pour la saisie du code secret maître
-  if (path.startsWith("/admin") && path !== "/admin/lock") {
-    if (!adminUnlockCookie) {
+  // RÈGLE P0 : Masquer /admin et /admin/* aux utilisateurs non-admin (redirection neutre)
+  // Pour les admins, /admin/lock reste accessible jusqu'au déverrouillage
+  if (path.startsWith("/admin")) {
+    if (!isAdminUser) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    if (path !== "/admin/lock" && !adminUnlockCookie) {
       const lockUrl = new URL("/admin/lock", request.url);
       return NextResponse.redirect(lockUrl);
     }
