@@ -21,6 +21,8 @@ export interface StoredProduct {
   digitalLink?: string; // Lien direct de téléchargement ou d'accès (si produit numérique)
   status: ProductStatus;
   rejectionReason?: string;
+  viewsCount?: number;
+  likesCount?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -687,5 +689,45 @@ export async function deleteStoredProduct(productId: string): Promise<{ success:
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Erreur lors de la suppression.";
     return { success: false, error: msg };
+  }
+}
+
+/**
+ * Enregistre une vue ou un like/unlike sur un produit actif (accessible à tout visiteur)
+ */
+export async function recordProductEngagement(
+  productId: string,
+  action: "view" | "like" | "unlike"
+): Promise<{ success: boolean; viewsCount: number; likesCount: number; error?: string }> {
+  try {
+    const products = await getAllStoredProducts();
+    const idx = products.findIndex((p) => p.id === productId && p.status === "active");
+    if (idx === -1) {
+      return { success: false, viewsCount: 0, likesCount: 0, error: "Produit introuvable." };
+    }
+
+    const current = products[idx];
+    let viewsCount = typeof current.viewsCount === "number" ? current.viewsCount : 0;
+    let likesCount = typeof current.likesCount === "number" ? current.likesCount : 0;
+
+    if (action === "view") {
+      viewsCount += 1;
+    } else if (action === "like") {
+      likesCount += 1;
+    } else if (action === "unlike") {
+      likesCount = Math.max(0, likesCount - 1);
+    }
+
+    products[idx] = {
+      ...current,
+      viewsCount,
+      likesCount,
+    };
+
+    await persistProducts(products);
+    return { success: true, viewsCount, likesCount };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Erreur d'enregistrement.";
+    return { success: false, viewsCount: 0, likesCount: 0, error: msg };
   }
 }

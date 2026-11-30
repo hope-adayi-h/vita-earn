@@ -20,6 +20,7 @@ import { formatDisplayCurrency } from "@/lib/currency";
 import { getCurrentUserCurrencyRate } from "@/lib/data/currency-rates-store";
 import { WhatsAppLogo } from "@/components/WhatsAppLogo";
 import { ProductShareActions } from "./ProductShareActions";
+import { ProductEngagementBar } from "./ProductEngagementBar";
 
 export const dynamic = "force-dynamic";
 
@@ -205,6 +206,13 @@ export default async function ProductPublicPage({
                 {formatFCFA(product.price)}
               </div>
             </div>
+
+            <ProductEngagementBar
+              productId={product.id}
+              initialViews={product.viewsCount || 0}
+              initialLikes={product.likesCount || 0}
+              autoTrackView
+            />
 
             <div className="space-y-1.5">
               <span className="block text-xs font-bold text-[#14201A] uppercase tracking-wider">
