@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getActiveMarketplaceProducts } from "@/lib/data/products-store";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vita-earn.netlify.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://vitaearn.com";
 
 export const dynamic = "force-dynamic";
 
